@@ -12,7 +12,7 @@ from .experiment_excel import _workbook,_sheet
 
 def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
     base=Path(base_directory).resolve();raw=parameters.get('viscoelastic',{})
-    allowed={'reference_temperature_c','temperature_c','shift_factors_file','shift_factors','modulus_type',
+    allowed={'area_model','reference_temperature_c','temperature_c','shift_factors_file','shift_factors','modulus_type',
         'frequency_policy','pressures_pa','speeds_m_s','q_intervals','angular_points','kappa','relative_tolerance'}
     if not isinstance(raw,dict) or set(raw)-allowed:raise ValueError('Unknown viscoelastic settings')
     required={'reference_temperature_c','temperature_c','pressures_pa','speeds_m_s'}
@@ -49,11 +49,12 @@ def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
             return tau
     else:
         raise NotImplementedError('Unsupported flat dry shear law')
+    area_model=raw.get('area_model','erf')
     qn=raw.get('q_intervals',512);an=raw.get('angular_points',64);kappa=raw.get('kappa',.5)
     tolerance=raw.get('relative_tolerance',.002)
     if isinstance(tolerance,bool) or not np.isfinite(tolerance) or not 0<tolerance<.1:raise ValueError('Invalid relative_tolerance')
     if qn>10000 or an>512:raise ValueError('Leave room for independent doubled q/angular convergence checks')
-    model=PerssonViscoelasticFriction(psd,curve,q_intervals=qn,angular_points=an,kappa=kappa)
+    model=PerssonViscoelasticFriction(psd,curve,q_intervals=qn,angular_points=an,kappa=kappa,area_model=area_model)
     name=parameters.get('output_directory')
     if not isinstance(name,str) or not name.strip():raise ValueError('Provide output_directory')
     out=path(name)
@@ -63,8 +64,8 @@ def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
         for v in speeds:
             cases.append(model.evaluate(p,v,float(stress(v))));print(f'黏弹干摩擦：p={p:g} Pa, v={v:g} m/s, mu_visco={cases[-1]["mu_viscoelastic"]:.6g}',flush=True)
     checks=[]
-    for label,probe in [('q',PerssonViscoelasticFriction(psd,curve,q_intervals=2*qn,angular_points=an,kappa=kappa)),
-                        ('angle',PerssonViscoelasticFriction(psd,curve,q_intervals=qn,angular_points=2*an,kappa=kappa))]:
+    for label,probe in [('q',PerssonViscoelasticFriction(psd,curve,q_intervals=2*qn,angular_points=an,kappa=kappa,area_model=area_model)),
+                        ('angle',PerssonViscoelasticFriction(psd,curve,q_intervals=qn,angular_points=2*an,kappa=kappa,area_model=area_model))]:
         for c in cases:
             fine=probe.evaluate(c['pressure_pa'],c['speed_m_s'],float(stress(c['speed_m_s'])))
             for field in ('mu_viscoelastic','relative_contact_area'):
@@ -75,7 +76,7 @@ def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
         'numerical_status':'passed' if all(c['passed'] for c in checks) else 'needs_attention',
         'contact_configuration':{'rough_surface':rough,'deformable_body':body,'rigid_body':'lower' if body=='upper' else 'upper'},
         'material':curve.diagnostics,'psd_sha256':hashlib.sha256(psd_path.read_bytes()).hexdigest(),
-        'q0_m_inv':psd.q0,'q1_m_inv':psd.q1,'q_intervals':qn,'angular_points':an,'kappa':kappa,
+        'area_model':area_model,'q0_m_inv':psd.q0,'q1_m_inv':psd.q1,'q_intervals':qn,'angular_points':an,'kappa':kappa,
         'shear_strength_pa':tau, 'strength_by_speed_pa':[float(stress(v)) for v in speeds],'parameters_snapshot':parameters,'cases':cases,'checks':checks,
         'limitations':['No macro viscoelastic deformation/rolling loss, fluid coupling, adhesion force, flash heating or nonlinear softening.',
             'mu_adhesive means interface shear tau*A/F, not a normal adhesive-force model.',

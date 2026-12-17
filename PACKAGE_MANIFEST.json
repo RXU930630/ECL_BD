@@ -1,15 +1,15 @@
 {
   "project": "ECL_BD",
-  "version": "0.3.0.dev2",
+  "version": "0.3.0.dev3",
   "channel": "viscoelastic-development",
-  "source_base_commit": "2a4279230502a2180b1faf8b4d878f0e2fc338e3",
+  "source_base_commit": "e00f9374c2b914026d1c544ad97c4a53c427e359",
   "configuration_preset": null,
   "status": "Three-file interface. Viscoelasticity limited to uniform dry contact.",
   "scope": "Runtime source and input templates only; no historical calculation results or experimental data.",
   "files": {
     "README.md": {
-      "sha256": "37a70c9db0f2462aa4dbd51c2c9f3e4b4d5f9ce664e3059070e87f7b8aa771ba",
-      "bytes": 4433
+      "sha256": "8b8e44798a4cfafe5dc9c8797b00a0462253b3e442983c4b3cbd1d1d46a3337c",
+      "bytes": 4773
     },
     "docs/finite_geometry.md": {
       "sha256": "8e0786a819a4b883306def6cc8a83f334b7ce30d4856812d3a654d66952d12a0",
@@ -32,8 +32,8 @@
       "bytes": 7907
     },
     "docs/viscoelastic.md": {
-      "sha256": "081dd500d98000e2db23d0ee1d34f32d02b06baf541e03cf8b868c7986cf18c1",
-      "bytes": 4618
+      "sha256": "2e44f0ae1abb29ee4511a57de470109d0c0149811daeb457e93a7ec17e81695b",
+      "bytes": 8317
     },
     "examples/contact_shear_model.py": {
       "sha256": "b74e858dad09afb56a91a781102e9489720b5df59ff2e3fd752173892cb0f5d8",
@@ -191,6 +191,10 @@
       "sha256": "c3aaac0d76dbd9dbf6813e9f16b2d1f025941e650afd41631b8649dd3eb30f09",
       "bytes": 7798
     },
+    "examples/viscoelastic/compare_good.py": {
+      "sha256": "4bd32f4421076e6e250f3ecfdcd6181b6bfadb4f2bea5bbf961562db3b0e7e0c",
+      "bytes": 7726
+    },
     "examples/viscoelastic/generate_example.py": {
       "sha256": "7faa40a4524d1c97fe510617cefc49c24cd8224bf1ed8f63e9f07be8acdccb0a",
       "bytes": 703
@@ -212,8 +216,8 @@
       "bytes": 47
     },
     "examples/viscoelastic/verify.py": {
-      "sha256": "82f14c5082576bfe7cda47d4f34b705c9df5d3c9be59fa21678e982bc2bdab31",
-      "bytes": 7214
+      "sha256": "b6c021cd2774ae8d0d6e6cbbf1db1c5f843b6b72de9ed47850a5fcdd3a48777b",
+      "bytes": 8316
     },
     "inputs/experiment_template.csv": {
       "sha256": "1fe8443f0f9230cd6251de0305557dedcfbdb304e44cb567bee798f4fea1911d",
@@ -256,7 +260,7 @@
       "bytes": 7241
     },
     "pyproject.toml": {
-      "sha256": "978e889350d283eee77a28f130d93c30774d075bd9095499fb6828bdbcdb6a14",
+      "sha256": "b20a93963646e7996b4f706b7db1d95e9d7dbbe1423edd878fc18cc3a3e23bd7",
       "bytes": 505
     },
     "requirements.txt": {
@@ -292,7 +296,7 @@
       "bytes": 3043
     },
     "src/persson_contact/__init__.py": {
-      "sha256": "1c27df20d8d0a4ac1513c9f077ed1bf8c4aa11a36576bd78a5384e49a80f2b42",
+      "sha256": "81e48562a51d87e6a2027f47a5c6dfb0c70db5522b0de180ba4b38e6f5979204",
       "bytes": 251
     },
     "src/persson_contact/__main__.py": {
@@ -452,24 +456,24 @@
       "bytes": 3464
     },
     "src/persson_contact/tasks.py": {
-      "sha256": "f892aafa72eb60a591d4ac6b16fdbe44d033d0dd4b354f48ed768dfe5644c2c6",
-      "bytes": 9736
+      "sha256": "b85709a09a13f54222e2b71ba4798312a1442c2395561c60b168d27436a47d74",
+      "bytes": 9774
     },
     "src/persson_contact/transport_table.py": {
       "sha256": "ecf404412f52ea5be53ab2809b692b6f4a05d121432e9c264baa5d3d291493d9",
       "bytes": 5927
     },
     "src/persson_contact/viscoelastic_friction.py": {
-      "sha256": "f7b4d5517db6d9bc52a73b16c30b4771789545bef5ccd42f71b45c5930779378",
-      "bytes": 3065
+      "sha256": "34e2470a192cc88723303f7132dff627060fc0f73f015c1a32c2eea802bb2d57",
+      "bytes": 3602
     },
     "src/persson_contact/viscoelastic_material.py": {
       "sha256": "0cb9f82b8ab374cb21bda04300efe4383bbb6a3e79f494262e16784dbe3b7094",
       "bytes": 7313
     },
     "src/persson_contact/viscoelastic_output.py": {
-      "sha256": "99d6d1fd01b9e1aabdd8620995bec2b5173fed7370ac2566d009fbc0d8c8b4df",
-      "bytes": 7798
+      "sha256": "b933a1c05677c5bdbd1dbb71b2bcd2502fe07a266efa28b8f582b8faa60db742",
+      "bytes": 7944
     },
     "src/persson_contact/workflow.py": {
       "sha256": "0df11cc51298047eb397180705a7d8a9b85684f48f185db50180b62665b29d97",

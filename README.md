@@ -1,4 +1,4 @@
-# ECL_BD · 0.3.0.dev2
+# ECL_BD · 0.3.0.dev3
 
 在项目根目录运行，建议 Python 3.12，最低 3.11。
 
@@ -71,3 +71,13 @@ INTERFACE['model'] = 'gaussian'
   python scripts/verify_inputs.py 可复查新接口。
 
 本版没有黏弹性混合润滑、应变软化、Flash temperature 或宏观黏弹变形。
+
+## Rubber Friction 等温对照
+
+[GOOD 对照记录、面积公式与适用范围](docs/viscoelastic.md#good-2026)
+
+```text
+python examples/viscoelastic/compare_good.py "AI.QQQ.RubberFriction.20.11.2026.GNU.zip"
+```
+
+脚本读取你本地已有的 ZIP，不执行其中的程序。输出 results/good/comparison.xlsx 和 comparison.png。

@@ -9,8 +9,20 @@ from scipy.special import erf
 from numpy.polynomial.legendre import leggauss
 
 
+def contact_fraction(z, model='erf'):
+    """P at z = p/(2 sqrt(G_stress)). AreaExact is the 2026 RF fit, not an identity."""
+    if model == 'erf':
+        return erf(z)
+    if model == 'area_exact_2026':
+        u = np.sqrt(np.pi / 2.) * z
+        return 1.1281 * erf(u/1.1281) + (1.-1.1281) * erf(u/.729253)**3
+    raise ValueError("area_model must be erf or area_exact_2026")
+
+
 class PerssonViscoelasticFriction:
-    def __init__(self,psd,material,*,q_intervals=512,angular_points=64,kappa=.5):
+    def __init__(self,psd,material,*,q_intervals=512,angular_points=64,kappa=.5,area_model='erf'):
+        contact_fraction(0., area_model)
+        self.area_model = area_model
         if type(q_intervals) is not int or not 32<=q_intervals<=20000:raise ValueError('q_intervals must be 32..20000')
         if type(angular_points) is not int or not 8<=angular_points<=1024:raise ValueError('angular_points must be 8..1024')
         if isinstance(kappa,bool) or not np.isfinite(kappa) or not 0<=kappa<=1:raise ValueError('kappa must lie in [0,1]')
@@ -43,9 +55,9 @@ class PerssonViscoelasticFriction:
         p=float(pressure_pa);tau=float(shear_strength_pa)
         if not np.isfinite(p) or p<=0 or not np.isfinite(tau) or tau<0:raise ValueError('pressure>0 and shear strength>=0 required')
         Gmid,Gend,loss=self._integrals(speed_m_s)
-        area=erf(p/(2*np.sqrt(Gmid)));correction=self.kappa+(1-self.kappa)*area**2
+        area=contact_fraction(p/(2*np.sqrt(Gmid)), self.area_model);correction=self.kappa+(1-self.kappa)*area**2
         mu=float(np.sum(self.weights*area*correction*loss)/(2*p))
-        a=float(erf(p/(2*np.sqrt(Gend))))
+        a=float(contact_fraction(p/(2*np.sqrt(Gend)), self.area_model))
         adhesive=tau*a/p
         return {'pressure_pa':p,'speed_m_s':float(speed_m_s),'relative_contact_area':a,
             'mu_viscoelastic':mu,'mu_adhesive':adhesive,'mu_fluid':0.,'mu_total':mu+adhesive}

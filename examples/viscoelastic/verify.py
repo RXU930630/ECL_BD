@@ -78,6 +78,18 @@ class ViscoelasticTests(unittest.TestCase):
         np.testing.assert_allclose(r['relative_contact_area'],erf(1/(2*np.sqrt(ref.y[0,-1]))),rtol=3e-5)
         self.assertAlmostEqual(r['mu_viscoelastic'],PerssonViscoelasticFriction(psd,material,q_intervals=2048,angular_points=96).evaluate(p,-speed)['mu_viscoelastic'])
 
+    def test_area_models(self):
+        from persson_contact.viscoelastic_friction import contact_fraction
+        z=np.array([0.,1e-8,.1,.7,1.,2.,8.])
+        np.testing.assert_array_equal(contact_fraction(z),erf(z))
+        a=contact_fraction(z,'area_exact_2026')
+        self.assertAlmostEqual(a[1]/erf(z[1]),np.sqrt(np.pi/2),places=12)
+        self.assertEqual(a[0],0.)
+        self.assertAlmostEqual(a[-1],1.)
+        self.assertTrue(np.all(np.diff(a)>0))
+        with self.assertRaises(ValueError):
+            contact_fraction(z,'unknown')
+
     def test_independent_workflow_and_coupling_guards(self):
         from persson_contact.workflow import run_project
         with tempfile.TemporaryDirectory() as d:
@@ -95,6 +107,13 @@ class ViscoelasticTests(unittest.TestCase):
             r=result['cases'][0];self.assertGreater(r['mu_viscoelastic'],0)
             self.assertAlmostEqual(r['mu_total'],r['mu_viscoelastic']+r['mu_adhesive']+r['mu_fluid'])
             self.assertTrue((root/'run/viscoelastic_results.xlsx').exists())
+            p['viscoelastic']['area_model']='area_exact_2026'
+            p['output_directory']='second'
+            second=run_project(p,base_directory=root,run_contact=False,run_viscoelastic_friction=True,save_plots=False)
+            self.assertEqual(second['area_model'],'area_exact_2026')
+            self.assertGreater(second['cases'][0]['relative_contact_area'],r['relative_contact_area'])
+            self.assertGreater(second['cases'][0]['mu_viscoelastic'],r['mu_viscoelastic'])
+            self.assertEqual(second['numerical_status'],'passed')
             p['output_directory']='forbidden'
             with self.assertRaises(NotImplementedError):run_project(p,base_directory=root,run_contact=False,run_mixed_friction=True,save_plots=False)
             self.assertFalse((root/'forbidden').exists())
