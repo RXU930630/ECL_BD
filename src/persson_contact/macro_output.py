@@ -31,7 +31,7 @@ def _csv(path,rows):
 def prepare_macro(parameters,base):
     raw=parameters.get('macro_contact',{})
     _keys(raw,{'geometry','geometry_parameters','elastic_model','body_representation','contact_model',
-        'line_load_n_m','normal_force_n','domain_half_width_m','reference_length_m','solver','contact_table'},'macro_contact')
+        'line_load_n_m','normal_force_n','deformable_body','domain_half_width_m','reference_length_m','solver','contact_table'},'macro_contact')
     if raw.get('elastic_model','half_space_plane_strain')!='half_space_plane_strain':
         raise NotImplementedError('Only plane-strain elastic half-space response is implemented')
     if raw.get('geometry') not in ('cylinder_plane','finite_cylindrical_pad'):
@@ -41,7 +41,11 @@ def prepare_macro(parameters,base):
     geometry=presets.get(raw['geometry'],{})
     finite=finite_geometry_parameters(parameters)
     if finite is None:_keys(geometry,{'radius_m'},'cylinder_plane')
+    body=raw.get('deformable_body')
+    if body not in (None,'upper','lower'):raise ValueError('deformable_body must be upper/lower')
+    if body=='lower':raise NotImplementedError('deformable_body=lower 为下一阶段预留，真实下壁变形尚未实现')
     representation=raw.get('body_representation','upper_elastic_lower_rigid')
+    if body=='upper' and representation!='upper_elastic_lower_rigid':raise ValueError('deformable_body conflicts with body_representation')
     if representation not in ('upper_elastic_lower_rigid','relative_only'):
         raise NotImplementedError('Choose upper_elastic_lower_rigid or relative_only; separate two-body displacements are not implemented')
     model=raw.get('contact_model','persson')
@@ -61,9 +65,14 @@ def prepare_macro(parameters,base):
         not solver['relative_tolerance']<.01 or not solver['edge_pressure_ratio_tolerance']<.01):
         raise ValueError('Invalid macro solver tolerance/iteration limit')
     half=raw.get('domain_half_width_m') if finite is None else finite.domain_half_width_m
+    automatic=finite is None and half is None
+    if automatic:
+        half=6*hertz.half_width_m
+        print(f'自动计算域：Hertz半宽 a={hertz.half_width_m:.6g} m；域半宽 L=6a={half:.6g} m；仍需远场/扩大域核查',flush=True)
     elastic=HalfSpaceLine(half,solver['cells'],effective,raw.get('reference_length_m'))
+    elastic.domain_selection='automatic_6_hertz_half_widths' if automatic else ('physical_surface' if finite is not None else 'explicit')
     if finite is None and elastic.edges_m[-1]<=hertz.half_width_m:
-        raise ValueError('Macro domain must extend beyond the Hertz half-width')
+        raise ValueError('Macro domain must extend beyond the Hertz half-width; set domain_half_width_m=None for automatic sizing or specify a larger domain')
     return raw,solver,hertz,elastic,representation,model
 
 
@@ -187,7 +196,7 @@ def run_macro_project(parameters,*,base_directory,save_plots=True,compute_contac
             'case_count':len(friction_results),'file':'contact_friction_diagnostics.json',
             'scope':friction_summary['scope']}
         summary['outputs']+=friction_summary['outputs']
-    (out/'macro_diagnostics.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+    (out/'macro_diagnostics.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2,allow_nan=False)+'\n', encoding='utf-8')
     print(f'宏观干接触已保存到 {out.resolve()}；载荷误差 {result.load_relative_error:.3g}，最小平均间隙 {result.minimum_gap_m:.6g} m。')
     return summary
 

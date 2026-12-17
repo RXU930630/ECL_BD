@@ -46,6 +46,8 @@ def read_forward_run(directory):
     directory=Path(directory)
     diagnostic=directory/'mixed_diagnostics.json';table=directory/'mixed_cases.csv'
     diag=json.loads(diagnostic.read_text(encoding='utf-8'))
+    if isinstance(diag.get('loads'),list):
+        raise ValueError('这是多载荷汇总目录；saved_forward.directories 请逐项填写其中的 load_000、load_001 等单载荷目录')
     if diag.get('workflow_status')!='complete' or not isinstance(diag.get('cases'),list):
         raise ValueError(f'混合润滑结果未完成：{directory}')
     load=finite(diag.get('target_line_load_n_m'),'saved target line load',minimum=0,strict=True)
@@ -175,7 +177,7 @@ def run_shear_fit_project(parameters,*,base_directory,save_plots=True):
         except Exception as exc:
             (out/'fit_diagnostics.json').write_text(json.dumps({'workflow_status':'forward_failed','error':str(exc),
                 'completed_forward_directories':[p['directory'] for p in provenance],
-                'note':'No fitted material parameter was produced. Successful forward runs may be reused with source=saved_forward.'},indent=2,ensure_ascii=False)+'\n')
+                'note':'No fitted material parameter was produced. Successful forward runs may be reused with source=saved_forward.'},indent=2,ensure_ascii=False)+'\n', encoding='utf-8')
             raise
     try:
         summary,records=fit_constant_strength(experiments,[r['area_over_total_load_pa_inv'] for r in matched],
@@ -185,7 +187,7 @@ def run_shear_fit_project(parameters,*,base_directory,save_plots=True):
         if source=='simulate':
             (out/'fit_diagnostics.json').write_text(json.dumps({'workflow_status':'fit_failed','error':str(exc),
                 'completed_forward_directories':[p['directory'] for p in provenance],
-                'note':'No fitted material parameter was produced; successful forward runs may be reused.'},indent=2,ensure_ascii=False)+'\n')
+                'note':'No fitted material parameter was produced; successful forward runs may be reused.'},indent=2,ensure_ascii=False)+'\n', encoding='utf-8')
         raise
     for record,response in zip(records,matched):
         record.update(real_contact_area_per_width_m=response['real_contact_area_per_width_m'],
@@ -211,7 +213,7 @@ def run_shear_fit_project(parameters,*,base_directory,save_plots=True):
     write_fit_workbook(out/'fit_results.xlsx',summary,records,responses,
         [{k:v for k,v in asdict(e).items() if k!='row_number'} for e in experiments])
     for name,data in [('fit_summary.json',summary),('fitted_contact_friction.json',snippet),('fit_diagnostics.json',diagnostic)]:
-        (out/name).write_text(json.dumps(data,indent=2,ensure_ascii=False,allow_nan=False)+'\n')
+        (out/name).write_text(json.dumps(data,indent=2,ensure_ascii=False,allow_nan=False)+'\n', encoding='utf-8')
     if save_plots:plot_fit(out,records)
     print(f'拟合完成：tau={summary["fitted_shear_strength_pa"]:.8g} Pa ({summary["fitted_shear_strength_pa"]/1e6:.6g} MPa)，{summary["training_points"]}个参与点。输出：{out}',flush=True)
     print(f'拟合一致性诊断：{summary["fit_consistency_status"]}。',flush=True)

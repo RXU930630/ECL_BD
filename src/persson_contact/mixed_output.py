@@ -17,7 +17,8 @@ from .macro_output import prepare_macro,_keys,_csv
 from .mixed import MixedSolution,solve_mixed_continuation
 from .mixed_transport import MixedTransport
 from .psd import read_psd
-from .table import build_contact_table
+from .table import build_contact_table,ContactTable
+from .table_cache import TableCache
 from .geometry import friction_parameters,geometry_metadata
 
 
@@ -77,13 +78,37 @@ def make_contact_database(parameters,base,macro,solver,hertz,elastic,opts):
         raise ValueError('Invalid mixed contact-table range or points')
     if low*np.ptp(elastic.edges_m)/hertz.line_load_n_m>solver['relative_tolerance']:
         raise ValueError('Lower contact-table minimum pressure to control omitted far-tail load')
-    focus=max(low,min(high,hertz.peak_pressure_pa*1e-3))
+    # A load-independent grid lets different loads share an identical table.
+    focus=max(low,min(high,high*1e-3))
     pressures=np.unique(np.r_[np.geomspace(low,focus,n//3),np.geomspace(focus,high,n-n//3+1)])
-    return model,build_contact_table(model,pressures),hashlib.sha256(path.read_bytes()).hexdigest()
+    sha=hashlib.sha256(path.read_bytes()).hexdigest()
+    conditions={'psd_sha256':sha,'scale_c':psd_raw.get('scale_c',1.),
+        'material':parameters.get('material',{}),'q0_m_inv':psd.q0,'q1_m_inv':psd.q1,
+        'height_rms_m':psd.hrms,'effective_modulus_pa':hertz.effective_modulus_pa,'options':parameters.get('options',{})}
+    cache=TableCache(base,conditions)
+    cache.description={'psd_filename':path.name,'units':'SI; pressure Pa, gap m, geometric conductivity m^3'}
+    model._table_cache=cache
+    extra={'pressure_grid_pa':pressures.tolist()}
+    saved=cache.load('contact',extra)
+    try:
+        table=ContactTable(model,np.array(saved['pressures_pa']),np.array(saved['mean_gaps_m']),
+            np.array(saved['contact_fractions'])) if saved is not None else None
+    except (KeyError,TypeError,ValueError):table=None
+    cache.describe('contact',table is not None,extra)
+    if table is None:
+        table=build_contact_table(model,pressures)
+        cache.save('contact',{'pressures_pa':table.pressures_pa.tolist(),
+            'mean_gaps_m':table.mean_gaps_m.tolist(),'contact_fractions':table.contact_fractions.tolist()},extra)
+    return model,table,sha
 
 
 def run_mixed_project(parameters,*,base_directory,save_plots=True):
     """Keep the requested solution; independently audit representative states."""
+    from .contact_configuration import resolve_configuration
+    parameters=resolve_configuration(parameters)
+    from .mixed_batch import batch_field,run_mixed_batch
+    if batch_field(parameters) is not None:
+        return run_mixed_batch(parameters,base_directory=base_directory,save_plots=save_plots,runner=run_mixed_project)
     from .mixed_checks import check_settings,run_checks,write_mixed_workbook
     settings=check_settings(parameters.get('mixed_friction',{}).get('numerical_checks',{}))
     cache={}
@@ -97,7 +122,7 @@ def run_mixed_project(parameters,*,base_directory,save_plots=True):
     if summary['numerical_validation']['comparisons']:
         summary['outputs'].append('mixed_numerical_checks.csv')
     write_mixed_workbook(out/'mixed_results.xlsx',summary)
-    (out/'mixed_diagnostics.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+    (out/'mixed_diagnostics.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2,allow_nan=False)+'\n', encoding='utf-8')
     return summary
 
 
@@ -216,6 +241,7 @@ def _run_mixed_project(parameters,*,base_directory,save_plots=True,_cache=None,_
         'pressure_convention':'Gauge Pa, cavitation pressure=0; fully flooded reservoirs at boundary inflow. No negative-pressure clipping.',
         'normal_equations':'h=h0+g(x)+C(pc+pf); pc=Persson(h); integral(pc+pf)dx=Wprime; g(x) is the selected geometry profile.',
         'geometry':geometry_metadata(hertz,elastic),
+        'contact_configuration':{'rough_surface':rough,'deformable_body':macro.get('deformable_body') or 'upper','material_model':parameters['material']['model'],'representation':macro.get('body_representation','upper_elastic_lower_rigid')},
         'far_field_edge_pressure_check_applied':not getattr(hertz,'physical_boundaries',False) and pin==pout==0,
         'boundary_note':'Reservoir pressure is imposed at boundary faces, not adjacent cell centres. Edge-cell pressure is diagnostic; physical pad edges need not resemble a far field.',
         'cavitation':'Conservative finite-volume pressure/saturation complementarity p>=0, 0<=theta<=1, p(1-theta)=0; harmonic mobility and upwind theta.',
@@ -244,7 +270,7 @@ def _run_mixed_project(parameters,*,base_directory,save_plots=True,_cache=None,_
     if save_plots:
         plot_mixed(out,elastic,hertz,solutions,cases)
         outputs+=['mixed_profiles.png','mixed_friction.png','mixed_geometry.png']
-    (out/'mixed_diagnostics.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+    (out/'mixed_diagnostics.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2,allow_nan=False)+'\n', encoding='utf-8')
     return summary
 
 
