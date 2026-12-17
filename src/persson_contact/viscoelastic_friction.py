@@ -2,6 +2,7 @@
 
 Reference: Persson, Rubber friction: Theory, mechanisms, and challenges,
 JCP 163, 141001 (2025), equations 17--20, DOI 10.1063/5.0293616.
+The default P(q) uses AreaExact from Rubber Friction 12.10.2026 instead of Eq. 18.
 No flash heating, nonlinear softening, adhesion force, fluid or macro rolling loss.
 """
 import numpy as np
@@ -9,7 +10,10 @@ from scipy.special import erf
 from numpy.polynomial.legendre import leggauss
 
 
-def contact_fraction(z, model='erf'):
+DEFAULT_AREA_MODEL = 'area_exact_2026'
+
+
+def contact_fraction(z, model=DEFAULT_AREA_MODEL):
     """P at z = p/(2 sqrt(G_stress)). AreaExact is the 2026 RF fit, not an identity."""
     if model == 'erf':
         return erf(z)
@@ -20,7 +24,7 @@ def contact_fraction(z, model='erf'):
 
 
 class PerssonViscoelasticFriction:
-    def __init__(self,psd,material,*,q_intervals=512,angular_points=64,kappa=.5,area_model='erf'):
+    def __init__(self,psd,material,*,q_intervals=512,angular_points=64,kappa=.5,area_model=DEFAULT_AREA_MODEL):
         contact_fraction(0., area_model)
         self.area_model = area_model
         if type(q_intervals) is not int or not 32<=q_intervals<=20000:raise ValueError('q_intervals must be 32..20000')

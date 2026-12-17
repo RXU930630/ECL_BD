@@ -1,15 +1,15 @@
 {
   "project": "ECL_BD",
-  "version": "0.3.0.dev3",
+  "version": "0.3.0.dev4",
   "channel": "viscoelastic-development",
-  "source_base_commit": "e00f9374c2b914026d1c544ad97c4a53c427e359",
+  "source_base_commit": "11589fc4a28d1ae254ea8fc08a37b20b010b945c",
   "configuration_preset": null,
   "status": "Three-file interface. Viscoelasticity limited to uniform dry contact.",
   "scope": "Runtime source and input templates only; no historical calculation results or experimental data.",
   "files": {
     "README.md": {
-      "sha256": "8b8e44798a4cfafe5dc9c8797b00a0462253b3e442983c4b3cbd1d1d46a3337c",
-      "bytes": 4773
+      "sha256": "4533345a3ff9f91d23c912373377862f4847827f142ea203ed06f74b55dc6805",
+      "bytes": 4910
     },
     "docs/finite_geometry.md": {
       "sha256": "8e0786a819a4b883306def6cc8a83f334b7ce30d4856812d3a654d66952d12a0",
@@ -32,8 +32,8 @@
       "bytes": 7907
     },
     "docs/viscoelastic.md": {
-      "sha256": "2e44f0ae1abb29ee4511a57de470109d0c0149811daeb457e93a7ec17e81695b",
-      "bytes": 8317
+      "sha256": "ded517290086e6dad825803cc614bd742529abba2fdc9fd9c21ddb0b589342c1",
+      "bytes": 9223
     },
     "examples/contact_shear_model.py": {
       "sha256": "b74e858dad09afb56a91a781102e9489720b5df59ff2e3fd752173892cb0f5d8",
@@ -216,8 +216,8 @@
       "bytes": 47
     },
     "examples/viscoelastic/verify.py": {
-      "sha256": "b6c021cd2774ae8d0d6e6cbbf1db1c5f843b6b72de9ed47850a5fcdd3a48777b",
-      "bytes": 8316
+      "sha256": "a3f73659b6f8d49673d26262284566a136b4830962a7ac440ea2ca2d9c4ec8b5",
+      "bytes": 8470
     },
     "inputs/experiment_template.csv": {
       "sha256": "1fe8443f0f9230cd6251de0305557dedcfbdb304e44cb567bee798f4fea1911d",
@@ -260,7 +260,7 @@
       "bytes": 7241
     },
     "pyproject.toml": {
-      "sha256": "b20a93963646e7996b4f706b7db1d95e9d7dbbe1423edd878fc18cc3a3e23bd7",
+      "sha256": "ec5bf4d1d67e70936de93867a25ddc3b25e8f8aa9e7b1ceb9ef1739c68bff5f1",
       "bytes": 505
     },
     "requirements.txt": {
@@ -296,7 +296,7 @@
       "bytes": 3043
     },
     "src/persson_contact/__init__.py": {
-      "sha256": "81e48562a51d87e6a2027f47a5c6dfb0c70db5522b0de180ba4b38e6f5979204",
+      "sha256": "1a19674c84cd50b58bc04c8cdd860fb2d6167b801c8f4f56e5f7227b7bbc9367",
       "bytes": 251
     },
     "src/persson_contact/__main__.py": {
@@ -456,24 +456,24 @@
       "bytes": 3464
     },
     "src/persson_contact/tasks.py": {
-      "sha256": "b85709a09a13f54222e2b71ba4798312a1442c2395561c60b168d27436a47d74",
-      "bytes": 9774
+      "sha256": "8a21fd65e887751748fc738e8841f905a2d999c6b2e6416e1bd0e1c429b2970a",
+      "bytes": 9843
     },
     "src/persson_contact/transport_table.py": {
       "sha256": "ecf404412f52ea5be53ab2809b692b6f4a05d121432e9c264baa5d3d291493d9",
       "bytes": 5927
     },
     "src/persson_contact/viscoelastic_friction.py": {
-      "sha256": "34e2470a192cc88723303f7132dff627060fc0f73f015c1a32c2eea802bb2d57",
-      "bytes": 3602
+      "sha256": "c72dc6aee123289918d96fbd80b1e9ce8bca1bc1d124926e50de9df9e0b8992f",
+      "bytes": 3752
     },
     "src/persson_contact/viscoelastic_material.py": {
       "sha256": "0cb9f82b8ab374cb21bda04300efe4383bbb6a3e79f494262e16784dbe3b7094",
       "bytes": 7313
     },
     "src/persson_contact/viscoelastic_output.py": {
-      "sha256": "b933a1c05677c5bdbd1dbb71b2bcd2502fe07a266efa28b8f582b8faa60db742",
-      "bytes": 7944
+      "sha256": "b357394fb29b3dc8722b779d5d6e62a3f7d7a89eb594aaed6776ae76d300f4a4",
+      "bytes": 8151
     },
     "src/persson_contact/workflow.py": {
       "sha256": "0df11cc51298047eb397180705a7d8a9b85684f48f185db50180b62665b29d97",

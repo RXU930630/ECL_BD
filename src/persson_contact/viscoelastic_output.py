@@ -5,7 +5,7 @@ import numpy as np
 from .material import parse_material
 from .psd import read_psd
 from .viscoelastic_material import MasterCurve
-from .viscoelastic_friction import PerssonViscoelasticFriction
+from .viscoelastic_friction import DEFAULT_AREA_MODEL, PerssonViscoelasticFriction
 from .macro_output import _csv
 from .experiment_excel import _workbook,_sheet
 
@@ -49,7 +49,7 @@ def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
             return tau
     else:
         raise NotImplementedError('Unsupported flat dry shear law')
-    area_model=raw.get('area_model','erf')
+    area_model=raw.get('area_model', DEFAULT_AREA_MODEL)
     qn=raw.get('q_intervals',512);an=raw.get('angular_points',64);kappa=raw.get('kappa',.5)
     tolerance=raw.get('relative_tolerance',.002)
     if isinstance(tolerance,bool) or not np.isfinite(tolerance) or not 0<tolerance<.1:raise ValueError('Invalid relative_tolerance')
@@ -82,6 +82,8 @@ def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
             'mu_adhesive means interface shear tau*A/F, not a normal adhesive-force model.',
             'mu_fluid is zero because this task is dry. Mixed-lubrication and fitting tasks still reject viscoelastic materials.',
             'Finite-band interpolated DMA curves are not automatically causal; convergence is not experimental validation.'],
+        'area_reference': ('AI.RubberFriction.12.10.2026.f90 AreaExact (iold=1)'
+                           if area_model == 'area_exact_2026' else 'Persson 2025, Eq. 18'),
         'theory_reference':'https://doi.org/10.1063/5.0293616, equations 17-20'}
     out.mkdir(parents=True,exist_ok=True);_csv(out/'viscoelastic_cases.csv',cases);_csv(out/'viscoelastic_checks.csv',checks)
     (out/'viscoelastic_diagnostics.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2,allow_nan=False)+'\n',encoding='utf-8')

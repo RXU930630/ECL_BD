@@ -41,10 +41,10 @@ LUBRICATION.regime=dry 和 CONDITIONS.load_type=pressure。输入速度大小，
 ## 理论与摩擦分解
 
 采用Persson等温、稳态、各向同性单侧刚性粗糙面对光滑黏弹半空间的公式：
-https://doi.org/10.1063/5.0293616 的式17--20。
+https://doi.org/10.1063/5.0293616 的式17--20，其中式18的面积关系可选，默认用下文的 AreaExact。
 
 G(q)=1/8 integral[q0,q] dq q³ C(q) integral[0,2pi] dphi
- |E(q v cos(phi))/((1-nu²)p)|²；P(q)=erf(1/(2sqrt(G)))。
+ |E(q v cos(phi))/((1-nu²)p)|²。令 z=1/(2sqrt(G))，经典模型取 P(q)=erf(z)。
 S(q)=kappa+(1-kappa)P(q)²，默认kappa=0.5（与旧间隙能量gamma独立）。
 mu_visco=1/2 integral dq q³ C(q) P(q)S(q) integral dphi
  cos(phi) Im[E(qv cos(phi))/((1-nu²)p)]。
@@ -80,8 +80,13 @@ mu_adhesive=tau*P(q1)/p，代表真实接触面积上的界面剪切，不是法
 第 25100 行附近计算面积，AreaExact 在 32800 行。手册的积分等价于 erf，
 这份代码另用两项组合。AreaExact 是子程序名，其物理精度尚需实验验证。
 
-在 parameters.py 的 MATERIAL['viscoelastic'] 内可选填
-`'area_model': 'area_exact_2026',`，省略时仍为 `erf`。与 GOOD 对照另设 kappa=0.6。
+### 面积公式出处
+
+- `iold=0` 对应 Persson 经典解。见 [2001 年理论论文](https://doi.org/10.1063/1.1388626)、[2006 年综述式 (20)](https://arxiv.org/pdf/cond-mat/0603807) 和 [2025 年综述式 (18)](https://arxiv.org/pdf/2507.18782)。
+- 同一压缩包内 `iold.AI.RubberFriction.14.09.2026.f90` 第 17990 行将 `iold=1` 指向 [Dapp、Prodanov 和 Müser (2014)](https://doi.org/10.1088/0953-8984/26/35/355002) 的式 (15)。该研究拟合粗糙弹性接触模拟数据。[公开预印本](https://arxiv.org/pdf/1406.6151) 式 (15)–(16) 使用切换函数和系数 1.075、1.025。下方组合式的直接来源是 Fortran 的 AreaExact，具体系数的独立发表出处尚未确认。2026 表示代码版本。
+
+从 dev4 起，独立黏弹干摩擦默认使用 `area_exact_2026`。如需复现 dev3 的默认结果，在 parameters.py 的 MATERIAL['viscoelastic'] 内填写
+`'area_model': 'erf',`。与 GOOD 对照另设 kappa=0.6。
 取 z=p/(2√G_stress)、u=z√(π/2)。新选项为
 
     P = 1.1281 erf(u/1.1281) + (1−1.1281) erf(u/0.729253)³
@@ -117,6 +122,6 @@ mu_adhesive=tau*P(q1)/p，代表真实接触面积上的界面剪切，不是法
 | refined (1024,128 vs 512,64) | 0.00027 | 0.00054 | 0.00003 | 0.00028 |
 | right_rule | 0.0080 | 0.0093 | 0.0067 | 0.0073 |
 
-独立交叉核查只把 Fortran 副本 iold 改成 0，Python 默认 erf 的面积、黏弹和总摩擦平均绝对相对差分别为 0.357%、0.276%、0.142%。
+独立交叉核查只把 Fortran 副本 iold 改成 0，Python 显式选择 erf 的面积、黏弹和总摩擦平均绝对相对差分别为 0.357%、0.276%、0.142%。
 用同一 AreaExact 模型截在实测谱末端，面积平均增大约 15.52%，黏弹摩擦平均降低约 8.09%。
 把表外低频损耗改为随频率线性降到零时，黏弹摩擦最大相对变化约 0.0093%。这些结论限此材料和输入。

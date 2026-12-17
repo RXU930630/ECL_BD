@@ -1,4 +1,4 @@
-# ECL_BD · 0.3.0.dev3
+# ECL_BD · 0.3.0.dev4
 
 在项目根目录运行，建议 Python 3.12，最低 3.11。
 
@@ -73,6 +73,8 @@ INTERFACE['model'] = 'gaussian'
 本版没有黏弹性混合润滑、应变软化、Flash temperature 或宏观黏弹变形。
 
 ## Rubber Friction 等温对照
+
+独立黏弹干摩擦默认采用原版 AreaExact。如需复现 dev3，在 MATERIAL['viscoelastic'] 中指定 `'area_model': 'erf'`。
 
 [GOOD 对照记录、面积公式与适用范围](docs/viscoelastic.md#good-2026)
 

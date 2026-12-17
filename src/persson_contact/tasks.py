@@ -4,6 +4,8 @@ from copy import deepcopy
 from pathlib import Path
 import numpy as np
 
+from .viscoelastic_friction import DEFAULT_AREA_MODEL
+
 TASKS = ('contact', 'flow_factors', 'macro_contact', 'leakage', 'friction', 'strength_fit')
 
 
@@ -46,7 +48,7 @@ def visco_settings(p, m, c, base, n, pressures, speeds):
     p['material']['master_curve_file'] = (folder / 'master_curve.dat').as_posix()
     mode = choice(v['shift_model'], ('none', 'manual', 'table'), 'shift_model')
     p['viscoelastic'] = dict(n, pressures_pa=pressures, speeds_m_s=speeds,
-        area_model=v.get('area_model','erf'), temperature_c=c['temperature_c'], kappa=v['kappa'], frequency_policy=v['frequency_policy'],
+        area_model=v.get('area_model', DEFAULT_AREA_MODEL), temperature_c=c['temperature_c'], kappa=v['kappa'], frequency_policy=v['frequency_policy'],
         reference_temperature_c=meta['reference_temperature_c'], modulus_type=meta['modulus_type'],
         shift_factors_file=(folder / 'shift_factors.dat').as_posix() if mode == 'table' else None,
         shift_factors=v['manual_shift'] if mode == 'manual' else None)

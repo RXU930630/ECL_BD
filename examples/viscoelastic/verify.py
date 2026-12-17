@@ -51,7 +51,7 @@ class ViscoelasticTests(unittest.TestCase):
         class Elastic:
             nu=.5
             def storage_loss(self,w):return np.full_like(w,2e6),np.zeros_like(w)
-        psd=self.psd();m=PerssonViscoelasticFriction(psd,Elastic(),q_intervals=64,angular_points=16)
+        psd=self.psd();m=PerssonViscoelasticFriction(psd,Elastic(),area_model="erf",q_intervals=64,angular_points=16)
         for p in [1e3,1e4,1e5]:
             r=m.evaluate(p,.001,1e6);expected=erf(p/(2e6/(1-.5**2)*np.sqrt(np.pi*psd.moment(3))))
             self.assertAlmostEqual(r['relative_contact_area'],expected,places=13)
@@ -73,16 +73,17 @@ class ViscoelasticTests(unittest.TestCase):
             P=1. if state[0]<=0 else erf(1/(2*np.sqrt(state[0])))
             return [q**4*psd.evaluate(q)*square/(8*p*p),q**4*psd.evaluate(q)*P*(.5+.5*P*P)*damping/(2*p)]
         ref=solve_ivp(derivative,[np.log(psd.q0),np.log(psd.q1)],[0.,0.],method='DOP853',rtol=2e-10,atol=1e-12)
-        r=PerssonViscoelasticFriction(psd,material,q_intervals=2048,angular_points=96).evaluate(p,speed)
+        r=PerssonViscoelasticFriction(psd,material,area_model="erf",q_intervals=2048,angular_points=96).evaluate(p,speed)
         np.testing.assert_allclose(r['mu_viscoelastic'],ref.y[1,-1],rtol=3e-5)
         np.testing.assert_allclose(r['relative_contact_area'],erf(1/(2*np.sqrt(ref.y[0,-1]))),rtol=3e-5)
-        self.assertAlmostEqual(r['mu_viscoelastic'],PerssonViscoelasticFriction(psd,material,q_intervals=2048,angular_points=96).evaluate(p,-speed)['mu_viscoelastic'])
+        self.assertAlmostEqual(r['mu_viscoelastic'],PerssonViscoelasticFriction(psd,material,area_model="erf",q_intervals=2048,angular_points=96).evaluate(p,-speed)['mu_viscoelastic'])
 
     def test_area_models(self):
         from persson_contact.viscoelastic_friction import contact_fraction
         z=np.array([0.,1e-8,.1,.7,1.,2.,8.])
-        np.testing.assert_array_equal(contact_fraction(z),erf(z))
+        np.testing.assert_array_equal(contact_fraction(z,'erf'),erf(z))
         a=contact_fraction(z,'area_exact_2026')
+        np.testing.assert_array_equal(contact_fraction(z),a)
         self.assertAlmostEqual(a[1]/erf(z[1]),np.sqrt(np.pi/2),places=12)
         self.assertEqual(a[0],0.)
         self.assertAlmostEqual(a[-1],1.)
@@ -102,12 +103,13 @@ class ViscoelasticTests(unittest.TestCase):
                 'viscoelastic':{'reference_temperature_c':20.,'temperature_c':20.,'shift_factors_file':str(shift),
                     'pressures_pa':[1e4],'speeds_m_s':[.001],'q_intervals':128,'angular_points':16,'relative_tolerance':.01},
                 'output_directory':'run'}
+            p['viscoelastic']['area_model']='erf'
             result=run_project(p,base_directory=root,run_contact=False,run_viscoelastic_friction=True,save_plots=False)
             self.assertEqual(result['workflow_status'],'complete')
             r=result['cases'][0];self.assertGreater(r['mu_viscoelastic'],0)
             self.assertAlmostEqual(r['mu_total'],r['mu_viscoelastic']+r['mu_adhesive']+r['mu_fluid'])
             self.assertTrue((root/'run/viscoelastic_results.xlsx').exists())
-            p['viscoelastic']['area_model']='area_exact_2026'
+            del p['viscoelastic']['area_model']
             p['output_directory']='second'
             second=run_project(p,base_directory=root,run_contact=False,run_viscoelastic_friction=True,save_plots=False)
             self.assertEqual(second['area_model'],'area_exact_2026')
