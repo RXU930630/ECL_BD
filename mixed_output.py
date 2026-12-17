@@ -63,14 +63,15 @@ def prepare_mixed(parameters,base):
 
 def make_contact_database(parameters,base,macro,solver,hertz,elastic,opts):
     psd_raw=parameters.get('psd',{})
-    _keys(psd_raw,{'path','scale_c','tail_is_extrapolated'},'psd')
+    _keys(psd_raw,{'path','scale_c','tail_is_extrapolated','rms_slope','wavevector'},'psd')
     path=Path(psd_raw['path']);path=path if path.is_absolute() else base/path
-    psd=read_psd(path,psd_raw.get('scale_c',1.))
+    psd=read_psd(path,psd_raw.get('scale_c',1.),cutoff=psd_raw)
     model=PerssonModel(psd,hertz.effective_modulus_pa,opts.gamma,n_q=opts.n_q,
         pdf_afact=opts.pdf_afact,pdf_log_step=opts.pdf_log_step,
         pdf_max_relative_contact_area=opts.pdf_max_relative_contact_area,
         pdf_min_relative_contact_area=opts.pdf_min_relative_contact_area,
-        pdf_min_u1_m=opts.pdf_min_u1_m,pdf_scale_method=opts.pdf_scale_method)
+        pdf_min_u1_m=opts.pdf_min_u1_m,pdf_scale_method=opts.pdf_scale_method,
+        area_model=opts.area_model, diffusion_gamma=opts.diffusion_gamma)
     settings={'minimum_pressure_pa':1e-100,'maximum_pressure_pa':2e6,'points':1201,**macro.get('contact_table',{})}
     _keys(settings,{'minimum_pressure_pa','maximum_pressure_pa','points'},'macro contact_table')
     low=positive(settings['minimum_pressure_pa'],'minimum_pressure_pa');high=positive(settings['maximum_pressure_pa'],'maximum_pressure_pa');n=settings['points']
@@ -84,7 +85,7 @@ def make_contact_database(parameters,base,macro,solver,hertz,elastic,opts):
     sha=hashlib.sha256(path.read_bytes()).hexdigest()
     conditions={'psd_sha256':sha,'scale_c':psd_raw.get('scale_c',1.),
         'material':parameters.get('material',{}),'q0_m_inv':psd.q0,'q1_m_inv':psd.q1,
-        'height_rms_m':psd.hrms,'effective_modulus_pa':hertz.effective_modulus_pa,'options':parameters.get('options',{})}
+        'height_rms_m':psd.hrms,'effective_modulus_pa':hertz.effective_modulus_pa,'options':vars(opts)}
     cache=TableCache(base,conditions)
     cache.description={'psd_filename':path.name,'units':'SI; pressure Pa, gap m, geometric conductivity m^3'}
     model._table_cache=cache
@@ -160,11 +161,47 @@ def _run_mixed_project(parameters,*,base_directory,save_plots=True,_cache=None,_
             neighbours=[i for i,c in enumerate(cases) if c['lower_wall_velocity_m_s']*speed>0]
             previous=min(neighbours,key=lambda i:abs(cases[i]['lower_wall_velocity_m_s']-speed)) if neighbours else None
             start=dry if previous is None else solutions[previous]
-            v,continuation=solve_mixed_continuation(elastic,hertz,law,transport.at_velocity,speed,start,
-                inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit,
-                initial_velocity_m_s=0. if previous is None else cases[previous]['lower_wall_velocity_m_s'],
-                initial_inlet_pressure_pa=0. if previous is None else pin,
-                initial_outlet_pressure_pa=0. if previous is None else pout)
+            if previous is None and np.any(transport.mobility(start.mean_gap_m)[0]<=0):
+                from dataclasses import replace
+                from .mixed import solve_mixed
+                trial=hertz
+                for _ in range(12):
+                    trial=replace(trial,line_load_n_m=trial.line_load_n_m/2)
+                    seed=solve_rough_contact(elastic,trial,law,tolerance=solver['relative_tolerance'],max_iterations=solver['max_iterations'])
+                    if min(seed.mean_gap_m)>1.5*transport.hc and np.all(transport.mobility(seed.mean_gap_m)[0]>0):
+                        break
+                else:raise ValueError("No connected dry seed")
+                print(f"干接触初值阻断，起始线载荷 {trial.line_load_n_m:g} N/m，目标 {hertz.line_load_n_m:g} N/m",flush=True)
+                seed_speed=np.copysign(max(abs(speed),1e-5),speed) if speed else speed
+                start,steps=solve_mixed_continuation(elastic,trial,law,transport.at_velocity,seed_speed,seed,
+                    inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit)
+                w=trial.line_load_n_m
+                step=w*.2
+                while w<hertz.line_load_n_m:
+                    target=min(w+step,hertz.line_load_n_m)
+                    try:
+                        start=solve_mixed(elastic,replace(hertz,line_load_n_m=target),law,transport.at_velocity(seed_speed),start,
+                            inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit)
+                    except ValueError:
+                        step*=.5
+                        if step<1e-5*hertz.line_load_n_m:raise
+                        continue
+                    w=target
+                    steps.append(dict(line_load_n_m=w,iterations=start.iterations))
+                    print(f'加载延续 W={w:g} N/m, v={seed_speed:g} m/s',flush=True)
+                    step*=1.5
+                v,continuation=start,steps
+                while abs(seed_speed)>abs(speed):
+                    next_speed=np.copysign(max(abs(speed),abs(seed_speed)*0.5),speed)
+                    v,extra=solve_mixed_continuation(elastic,hertz,law,transport.at_velocity,next_speed,v,inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit,initial_velocity_m_s=seed_speed,initial_inlet_pressure_pa=pin,initial_outlet_pressure_pa=pout)
+                    continuation.extend(extra)
+                    seed_speed=next_speed
+            else:
+                v,continuation=solve_mixed_continuation(elastic,hertz,law,transport.at_velocity,speed,start,
+                    inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit,
+                    initial_velocity_m_s=0. if previous is None else cases[previous]['lower_wall_velocity_m_s'],
+                    initial_inlet_pressure_pa=0. if previous is None else pin,
+                    initial_outlet_pressure_pa=0. if previous is None else pout)
         total=v.contact_pressure_pa+v.fluid_pressure_pa
         edge=float(max(total[0],total[-1])/max(total))
         # Positive imposed edge pressure need not decay to zero; check only zero-reservoir cases.
