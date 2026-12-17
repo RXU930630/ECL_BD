@@ -66,7 +66,7 @@ def build_package(root,output,*,preset=None):
     except (OSError,subprocess.CalledProcessError):commit=None
     metadata={'project':'ECL_BD','version':version,'channel':'viscoelastic-development',
         'source_base_commit':commit,'configuration_preset':preset,
-        'status':'Three-file interface. Viscoelasticity limited to uniform dry contact.',
+        'status':'Three-file interface. Viscoelastic dry friction and local contact and transport tables only.',
         'scope':'Runtime source and input templates only; no historical calculation results or experimental data.',
         'files':{name:{'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)} for name,data in sorted(files.items())}}
     files['PACKAGE_MANIFEST.json']=(json.dumps(metadata,indent=2,ensure_ascii=False)+'\n').encode()

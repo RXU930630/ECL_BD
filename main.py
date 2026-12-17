@@ -1,7 +1,7 @@
 """选择一个任务，运行 python main.py。物理条件在 parameters.py，精度在 numerical.py。"""
 
 TASK = 'friction'
-# contact       微观弹性接触，压力取 CONDITIONS.pressure_pa
+# contact       微观接触，黏弹性还读取速度和温度
 # flow_factors  压力和剪切流动因子，压力同上
 # macro_contact 圆柱弹性干接触
 # leakage       液体或气体泄漏，使用 LEAKAGE 中的密封几何

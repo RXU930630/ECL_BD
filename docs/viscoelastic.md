@@ -1,6 +1,41 @@
-# 黏弹性开发第一阶段：材料与独立干摩擦
+# 黏弹性微观接触与输运表
 
-这是独立干摩擦任务，不是完整黏弹混合润滑。稳定分支保持rc10。
+在 main.py 选择 `contact` 或 `flow_factors`。从开发版默认配置开始，在 parameters.py 最后加入以下示例。
+
+```python
+MATERIAL['model'] = 'viscoelastic'
+ROUGHNESS['rough_surface'] = 'lower'
+CONDITIONS.update(pressure_pa=[1000., 5000., 10000.], temperature_c=20.,
+                  velocity_model='list', velocity_list_m_s=[1e-5, 1e-3, .1])
+```
+
+两项任务直接使用局部名义压力 Pa 与相对速度大小 m/s 的所有组合。一次运行对应一个温度。
+载荷、圆柱几何、界面剪切强度及独立流量测试用的上下壁速度均不参与。
+使用刚性粗糙面扫过光滑黏弹半空间的稳态近似。BD 粗糙软胶与光滑玻璃仍用原弹性路径。
+flow_factors 读取 FLUID 的牛顿液体黏度和无滑移条件，both 同时计算剪切流动与壁面摩擦因子。
+采用 numerical.py 中 conservative 尺度积分。频散显著时在低波数端自动加密，仍需独立检验尺度分辨率。
+
+## 局部模型
+
+参考 [Scaraggi 与 Persson (2015)](https://doi.org/10.1063/1.4936558) 的[附录式 A20](https://arxiv.org/pdf/1506.06955)。
+单侧刚性粗糙、各向同性、泊松比恒定时，令 M=E(qv cosφ,T)/(1−ν²)，尖括号表示方向平均。
+
+    B(q) = π/(4p²) ∫ q³ C(q) ⟨|M|²⟩ dq
+    U/A₀ = π/2 ∫ q² C(q) ⟨Re M⟩ P S_U(P) dq
+    ū(p) = ∫ₚ^∞ [∂(U/A₀)/∂p′] dp′/p′
+
+B 从 q₀ 累积至当前 q，储能从 q₀ 至 q₁。压力导数固定速度和温度。
+B 决定面积，储能仅用实部，未分辨高度方差始终由原始 PSD 决定。
+2B、AreaExact 和将局部条件间隙用于反射高斯 PDF、各向同性有效介质及剪切插值均属模型扩展。
+尚未考虑速度诱导的输运各向异性、宏观变形记忆、液膜压力反馈和闪温。
+
+## 输出和核查
+
+- viscoelastic_results.xlsx 包含 contact_table、按任务选择的 pressure_flow_table 和 shear_flow_table，以及 viscoelastic_checks。各表有同名 CSV。
+- 面积、平均间隙 m、单位面积储能 J/m² 和法向刚度 Pa/m 按速度和压力查找。剪切流动因子为无符号幅值。phi_f、phi_fs、phi_fp 为壁面摩擦因子。
+- export_gap_pdf 控制 gap_pdf_*.csv。连续分布不含零间隙处的接触概率，索引见 contact_table。
+- 加倍 q 和角度分辨率核查四个接触量。另查压力流动表的 status、积分差异与概率截断，单独减半 pdf_log_step 检查尺度收敛。接触核查通过不代表输运或实验验证通过。
+- `python examples/viscoelastic/verify_tables.py` 检查弹性极限、复模量分离、速度响应、能量导数与工作簿。
 
 ## 两个Persson输入文件
 

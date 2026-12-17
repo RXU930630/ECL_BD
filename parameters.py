@@ -8,7 +8,7 @@ MATERIAL = {
     'deformable_body': 'upper',
     'poisson_ratio': 0.5,
     'elastic': {'young_modulus_pa': 3e6},
-    'viscoelastic': {  # 目前仅 flat + dry + 刚体侧粗糙
+    'viscoelastic': {  # 刚体侧粗糙，局部查表或 flat 干摩擦
         'material_directory': 'inputs/materials/DemoSLS',
         # 目录下 material.json 记录参考温度与模量类型，master_curve.dat 为 Hz, MPa, MPa
         'shift_model': 'table',  # table 读取 shift_factors.dat (°C,aT,bT) / manual / none 仅参考温度

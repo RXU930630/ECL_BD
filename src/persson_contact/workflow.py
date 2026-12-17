@@ -42,7 +42,7 @@ def run_project(parameters, *, base_directory, run_contact=True, run_leakage=Fal
         if any((run_leakage,run_macro_contact,run_contact_friction,run_mixed_friction,run_shear_strength_fit,compute_pressure_flow,compute_shear_flow)):
             raise ValueError('黏弹干摩擦是独立任务，请关闭泄漏、宏观、混合、拟合及独立流动开关')
         from .viscoelastic_output import run_viscoelastic_project
-        return run_viscoelastic_project(parameters,base_directory=base,save_plots=save_plots)
+        return run_viscoelastic_project(parameters,base_directory=base,save_plots=save_plots,export_pdf=compute_gap_pdf)
     if run_shear_strength_fit:
         if run_leakage or run_macro_contact or run_contact_friction or run_mixed_friction:
             raise ValueError('剪切强度拟合是独立任务：关闭RUN_LEAKAGE、RUN_MACRO_CONTACT、RUN_CONTACT_FRICTION和RUN_MIXED_FRICTION；内部自动计算正向解。')

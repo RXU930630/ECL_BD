@@ -160,6 +160,7 @@ class PerssonModel:
         if area_model == 'original':
             gamma = 1.
         self.psd = psd
+        self._stress_psd = psd
         self.effective_modulus_pa = float(effective_modulus_pa)
         self.gamma = float(gamma)
         self.pdf_afact = float(pdf_afact)
@@ -218,7 +219,7 @@ class PerssonModel:
             if np.any(~np.isfinite(q)) or np.any((q < self.q0) | (q > self.q1)):
                 raise ValueError("q must lie within the PSD's [q0, q1]")
             integral = np.asarray([
-                self.psd.moment(3, lower=self.q0, upper=float(qi))
+                self._stress_psd.moment(3, lower=self.q0, upper=float(qi))
                 if qi > self.q0 else 0.0 for qi in q.flat
             ]).reshape(q.shape)
         p, integral = np.broadcast_arrays(p, integral)
@@ -234,6 +235,9 @@ class PerssonModel:
         if not np.isfinite(target) or not 0<target<1:
             raise ValueError('relative_contact_area must lie strictly between zero and one')
         return float(inverse_area(target, self.area_model, self.diffusion_gamma)*self.effective_modulus_pa*np.sqrt(np.pi*self._total_i3))
+
+    def _storage_spectrum(self, q):
+        return self.psd.evaluate(q)
 
     def _quadrature(self, lower):
         """Integrate in t=sqrt(log(q/lower)); cancels lower-end singularity."""
@@ -266,13 +270,13 @@ class PerssonModel:
         # Floating-point exponentiation must not move the last node out of band.
         q = np.minimum(q, self.q1)
         if hasattr(self.psd, 'moments'):
-            i3 = np.asarray(self.psd.moments(3, lower, q))
+            i3 = np.asarray(self._stress_psd.moments(3, lower, q))
         else:
-            i3 = np.asarray([self.psd.moment(3, lower=lower, upper=float(qi)) for qi in q])
+            i3 = np.asarray([self._stress_psd.moment(3, lower=lower, upper=float(qi)) for qi in q])
         if np.any(i3 <= 0) or np.any(~np.isfinite(i3)):
             raise ModelResolutionError("invalid local PSD moment; check spectral range/resolution")
         coefficient = (quadrature_weights * 2.0 * t
-                       * q ** 3 * self.psd.evaluate(q) / np.sqrt(i3))
+                       * q ** 3 * self._storage_spectrum(q) / np.sqrt(i3))
         scale = np.sqrt(np.pi * i3)
         if len(self._quadrature_cache) >= 64:
             victim = next(key for key in self._quadrature_cache if key != self.q0)
@@ -401,6 +405,9 @@ class PerssonModel:
                 [a.tolist() for a in result[:3]]+list(result[3:]))),extra)
         return result
 
+    def _scale_edges(self,lower,upper,count):
+        return np.linspace(lower,upper,count+1)
+
     def _compute_conservative_pdf_scales(self, p):
         """Exact area cells and local PSD moments; same reflected-mixture model.
 
@@ -426,19 +433,20 @@ class PerssonModel:
         lower = cutoff(self.pdf_max_relative_contact_area)
         upper = cutoff(self.pdf_min_relative_contact_area) if contact < self.pdf_min_relative_contact_area else right
         count = max(3, int(np.ceil((upper-lower)/self.pdf_log_step)))
-        edges = np.linspace(lower, upper, count+1)
+        edges = self._scale_edges(lower,upper,count)
+        count = len(edges)-1
         t = (edges[:-1]+edges[1:])/2
         q = np.exp(t)
         if hasattr(self.psd, 'moments'):
-            i3 = self.psd.moments(3, self.q0, q)
+            i3 = self._stress_psd.moments(3, self.q0, q)
             variance = 2*np.pi*self.psd.moments(1, q, self.q1)
         else:
-            i3 = np.array([self.psd.moment(3,self.q0,float(v)) for v in q])
+            i3 = np.array([self._stress_psd.moment(3,self.q0,float(v)) for v in q])
             variance = 2*np.pi*np.array([self.psd.moment(1,float(v),self.q1) for v in q])
         z = p/(self.effective_modulus_pa*np.sqrt(np.pi*i3))
         a, slope = area_slope(z, self.area_model, self.diffusion_gamma)
         ubar = np.array([self._mean_gap_above(p/ak,float(qk)) for ak,qk in zip(a,q)])
-        darea = -z*slope*self.psd.evaluate(q)*q**4/(2*i3)
+        darea = -z*slope*self._stress_psd.evaluate(q)*q**4/(2*i3)
         centers = ubar + np.gradient(ubar,t,edge_order=2)*a/darea
         # Exact telescoping probability weights, including the partial final cell.
         qedges = np.clip(np.exp(edges),self.q0,self.q1)

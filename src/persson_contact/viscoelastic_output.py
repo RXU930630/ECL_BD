@@ -10,9 +10,9 @@ from .macro_output import _csv
 from .experiment_excel import _workbook,_sheet
 
 
-def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
+def run_viscoelastic_project(parameters,*,base_directory,save_plots=True,export_pdf=False):
     base=Path(base_directory).resolve();raw=parameters.get('viscoelastic',{})
-    allowed={'diffusion_gamma','area_model','reference_temperature_c','temperature_c','shift_factors_file','shift_factors','modulus_type',
+    allowed={'table_task','diffusion_gamma','area_model','reference_temperature_c','temperature_c','shift_factors_file','shift_factors','modulus_type',
         'frequency_policy','pressures_pa','speeds_m_s','q_intervals','angular_points','kappa','relative_tolerance'}
     if not isinstance(raw,dict) or set(raw)-allowed:raise ValueError('Unknown viscoelastic settings')
     required={'reference_temperature_c','temperature_c','pressures_pa','speeds_m_s'}
@@ -36,6 +36,13 @@ def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
     for values in (pressures,speeds):
         if (not isinstance(values,(list,tuple)) or not values or any(isinstance(v,bool) or not np.isfinite(v) or v<=0 for v in values)):
             raise ValueError('Provide nonempty positive pressures_pa and speeds_m_s; static friction is excluded')
+    name=parameters.get('output_directory')
+    if not isinstance(name,str) or not name.strip():raise ValueError('Provide output_directory')
+    out=path(name)
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):raise FileExistsError(f'输出目录非空：{out}')
+    if 'table_task' in raw:
+        from .viscoelastic_tables import run_tables
+        return run_tables(parameters, psd, curve, out, export_pdf, save_plots)
     strength=parameters.get('contact_friction',{})
     from .surface_law import SpeedLaw
     from .contact_friction import make_shear_strength
@@ -56,10 +63,6 @@ def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
     if isinstance(tolerance,bool) or not np.isfinite(tolerance) or not 0<tolerance<.1:raise ValueError('Invalid relative_tolerance')
     if qn>10000 or an>512:raise ValueError('Leave room for independent doubled q/angular convergence checks')
     model=PerssonViscoelasticFriction(psd,curve,q_intervals=qn,angular_points=an,kappa=kappa,area_model=area_model,diffusion_gamma=diffusion_gamma)
-    name=parameters.get('output_directory')
-    if not isinstance(name,str) or not name.strip():raise ValueError('Provide output_directory')
-    out=path(name)
-    if out.exists() and (not out.is_dir() or any(out.iterdir())):raise FileExistsError(f'输出目录非空：{out}')
     cases=[]
     for p in pressures:
         for v in speeds:

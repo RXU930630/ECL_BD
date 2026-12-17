@@ -117,8 +117,22 @@ def prepare(cfg, task, base, output):
     fit = task == 'strength_fit'
     if fit and regime != 'mixed':
         raise NotImplementedError('拟合当前仅支持弹性混合润滑')
+    if ve and task in ('contact','flow_factors'):
+        p['macro_contact'] = dict(deformable_body=m['deformable_body'])
+        p['mixed_friction'] = dict(rough_surface=rough)
+        visco_settings(p,m,c,Path(base),n['viscoelastic'],sequence(c['pressure_pa']),velocities(c))
+        p['viscoelastic']['table_task'] = task
+        if task == 'flow_factors':
+            if cfg.FLUID['wall_slip']['model']!='none':
+                raise NotImplementedError('Viscoelastic flow tables require no slip')
+            choice(cfg.FLUID['flow_factors'], ('both','pressure'), 'flow_factors')
+            fluid(p,cfg.FLUID,temp,task,n,cfg.LEAKAGE,rough)
+            p['fluid_friction'] = dict(minimum_shear_gap_m=cfg.LUBRICATION['minimum_shear_gap_m'])
+        flags = switches('contact',None,True)
+        flags['compute_gap_pdf'] = n['export_gap_pdf']
+        return p,flags
     if ve and not (task == 'friction' and regime == 'dry' and g['type'] == 'flat'):
-        raise NotImplementedError('黏弹性仅支持 friction + dry + flat，不能自动退回弹性')
+        raise NotImplementedError('黏弹性支持 contact、flow_factors 和 friction + dry + flat')
     flags = switches(task, regime, ve)
     if task in ('flow_factors','leakage','contact'):
         flags['compute_gap_pdf'] = n['export_gap_pdf']

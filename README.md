@@ -1,4 +1,4 @@
-# ECL_BD · 0.3.0.dev5
+# ECL_BD · 0.3.0.dev6
 
 在项目根目录运行，建议 Python 3.12，最低 3.11。
 
@@ -22,6 +22,7 @@ needs_attention。它用于核对程序版本，不能用作实验标定。重�
 | TASK | 其他选择 | 主要输入 |
 |---|---|---|
 | contact | elastic | pressure_pa 至少三个递增正数 |
+| contact / flow_factors | viscoelastic | [局部接触及输运表](docs/viscoelastic.md)，按 pressure_pa、速度及温度生成 |
 | flow_factors | elastic + liquid | 同上，另读 FLUID 的剪切流动测试条件 |
 | macro_contact | elastic + 圆柱 | GEOMETRY、载荷。smooth 仅用于光滑干接触 |
 | leakage | elastic | LEAKAGE 选择密封几何、表压及周长，FLUID 选液体或气体 |
