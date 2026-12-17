@@ -1,39 +1,39 @@
 {
   "project": "ECL_BD",
-  "version": "0.3.0.dev1",
+  "version": "0.3.0.dev2",
   "channel": "viscoelastic-development",
-  "source_base_commit": "6bb2285fa0807c40058dcd40c4283b3733e59e43",
-  "configuration_preset": "mixed_benchmark",
-  "status": "Phase 1: standalone dry Persson viscoelastic friction and material I/O; no viscoelastic mixed coupling.",
+  "source_base_commit": "2a4279230502a2180b1faf8b4d878f0e2fc338e3",
+  "configuration_preset": null,
+  "status": "Three-file interface. Viscoelasticity limited to uniform dry contact.",
   "scope": "Runtime source and input templates only; no historical calculation results or experimental data.",
   "files": {
     "README.md": {
-      "sha256": "4e31fdea34831d183499c5c34fb2a33bc593749a85221ccb336167f1cefa6503",
-      "bytes": 6809
+      "sha256": "37a70c9db0f2462aa4dbd51c2c9f3e4b4d5f9ce664e3059070e87f7b8aa771ba",
+      "bytes": 4433
     },
     "docs/finite_geometry.md": {
-      "sha256": "880375e8a9a5ba8950e9de3e7d3cffb952f6a752f4f041270e57d27448b57628",
-      "bytes": 3758
+      "sha256": "8e0786a819a4b883306def6cc8a83f334b7ce30d4856812d3a654d66952d12a0",
+      "bytes": 3318
     },
     "docs/local_run.md": {
-      "sha256": "77c17423b346bdb485cd4ba5a3378493f3647f0ddb065e425ce9b72ef533e0cb",
-      "bytes": 5026
+      "sha256": "207d9ccad79a73dce9972731331975c1ca76f4dab44f43a9177930e58d555e71",
+      "bytes": 2859
     },
     "docs/mixed_numerical_checks.md": {
-      "sha256": "0c7e13b903916b0b02365d0638c277c67c14a5508c39cb0056da49f5624bb070",
-      "bytes": 5348
+      "sha256": "acd152249f554a80dca5a7ebea6085fe34ff546e27830ab1a24296cdfdfbb177",
+      "bytes": 5070
     },
     "docs/output_format.md": {
-      "sha256": "c407cac0223ca1cfc5ab615fa457ffa20930ac44d6dbf8ed6db4f4d20048a9a7",
-      "bytes": 10497
+      "sha256": "7423e675b7e2dffd6c79b8d21e666b8025cf9cfaf899126d174a48515dcb3754",
+      "bytes": 9903
     },
     "docs/shear_strength_fit.md": {
-      "sha256": "2932ab238739707d9bb5a89922f6ae6eecd03322839538c58f8c0d0c838ec318",
-      "bytes": 8093
+      "sha256": "4da279b53af5e86418520ea7a150eba8a12ed00ee7ec4a5697c5c9670f1dfcc1",
+      "bytes": 7907
     },
     "docs/viscoelastic.md": {
-      "sha256": "0a57ba6e2a5d70c698942ec5e71650248fb84a027e614aac9e8d8ea2953cc8c7",
-      "bytes": 4804
+      "sha256": "081dd500d98000e2db23d0ee1d34f32d02b06baf541e03cf8b868c7986cf18c1",
+      "bytes": 4618
     },
     "examples/contact_shear_model.py": {
       "sha256": "b74e858dad09afb56a91a781102e9489720b5df59ff2e3fd752173892cb0f5d8",
@@ -60,8 +60,8 @@
       "bytes": 867
     },
     "examples/mixed_comparison/README.md": {
-      "sha256": "0c78e261b2c0fd267bf0e9eee50a316a5929d16c8520a15ac145a2ec98f4da49",
-      "bytes": 3790
+      "sha256": "438d2b50d164a4df9d8c3ed91a075fac9630b477930470dbe2cd946bb2ac92d6",
+      "bytes": 3605
     },
     "examples/mixed_comparison/fortran_inputs/IN.1SyringeName.1FluidPressure_MPa.1x_meter.2ContactPressure_MPa": {
       "sha256": "e0025930ac03467eb46fa6aaa293ab58f2596ebcfaa55c95a229d0edb43b22b4",
@@ -223,20 +223,40 @@
       "sha256": "de8a84367dc295f1ff97244b1e4fe397d48a7c786fca14e12620241ab82dba21",
       "bytes": 8497
     },
+    "inputs/materials/DemoSLS/master_curve.dat": {
+      "sha256": "5d65205718f4c7e2b30e742e633adde4385bba43c34056778303282287d229f2",
+      "bytes": 145318
+    },
+    "inputs/materials/DemoSLS/material.json": {
+      "sha256": "25d21178e33f819fde9f39ca6c6a68a71092ee95d9f71d9b8e181adefdd6ea75",
+      "bytes": 134
+    },
+    "inputs/materials/DemoSLS/shift_factors.dat": {
+      "sha256": "80a5a329a8638834cd8392724ddc74ede72db34f64fa8f5b42b720385944da8b",
+      "bytes": 47
+    },
+    "inputs/materials/README.md": {
+      "sha256": "ff94f8c4f39d28d5476a0569833996b4cda5eb4b9f1fe0f2195a7d106d910c79",
+      "bytes": 2093
+    },
     "inputs/mixed_benchmark_psd.dat": {
       "sha256": "7a442e27a66ad810f7cdf934cc219e18180fc5df9cd2ca7ef36f2fe92ec041e1",
       "bytes": 7683
     },
     "main.py": {
-      "sha256": "d31f55b5aab24ccf35ad9501e6cc262ed496b84468ef0b4b097fb45ece159afc",
-      "bytes": 3420
+      "sha256": "4bdc3c9da74adef6e86d1de9350b60c34c8c50d708870756ae9d9b4603f306fe",
+      "bytes": 1485
+    },
+    "numerical.py": {
+      "sha256": "2f9ec7fd1dd6ec4996c39fa75a3ff0fe31481c6e3e5b3828a44540f73ae31ceb",
+      "bytes": 4308
     },
     "parameters.py": {
-      "sha256": "4ed25b6de77ac8c23d1348fd10944d0fb09f34252ca3ab27956a5d9678dd7d75",
-      "bytes": 19696
+      "sha256": "deff479140c4e02ad2d53c76c77a4dc487c8280d85f250f26b851e3ddb5b26a2",
+      "bytes": 7241
     },
     "pyproject.toml": {
-      "sha256": "8c6663de89915e33171f9ea8dff48a051045df7aee55047f3611858c0d5d0705",
+      "sha256": "978e889350d283eee77a28f130d93c30774d075bd9095499fb6828bdbcdb6a14",
       "bytes": 505
     },
     "requirements.txt": {
@@ -244,8 +264,8 @@
       "bytes": 128
     },
     "scripts/build_local_package.py": {
-      "sha256": "65e35a9227cb0bd80b044fae54df1f6fd694690fff0367920a4c48804f8f0ca0",
-      "bytes": 9538
+      "sha256": "f58cba5e75e7cb8ce1a27c3099340760de9e1867f675e14eee0cb2d9ad1cc908",
+      "bytes": 5712
     },
     "scripts/check_installation.py": {
       "sha256": "e3489cf896595602b4f96ef7e9659c82984b48f5147297f5653c8da805b46c39",
@@ -255,16 +275,24 @@
       "sha256": "e3eb346c7d241f9fea5f43967f877bb6bc52e1776995e21c73aef618287a33a6",
       "bytes": 1760
     },
+    "scripts/materials.py": {
+      "sha256": "31d0487a00da17d549286ea3657dc91c7486198a8f2c0462c6f20f715da0810c",
+      "bytes": 3635
+    },
     "scripts/recover_fit.py": {
-      "sha256": "09d89c1984e3b8ebdd7365673be6712c6fc52919168f0948327cf9ca87c6e9e3",
-      "bytes": 3871
+      "sha256": "b6840cb60bf183b7481edaec5f975d2d81675e298ff319c033d21a58098fdc7c",
+      "bytes": 4236
     },
     "scripts/update_runtime.py": {
       "sha256": "76b2272b02e34b81b87f96fd2a56ead911a2bac3aeebc6cca8afbdc2eb77c029",
       "bytes": 2771
     },
+    "scripts/verify_inputs.py": {
+      "sha256": "f1c7c2d3b029195266d484f0f99bcfd8146ced3c36d4dae94121b9e55d26bfdc",
+      "bytes": 3043
+    },
     "src/persson_contact/__init__.py": {
-      "sha256": "59f3c4267fe3bf76516bb07eb9e0740d1c1b285a29746bf67b920aeea23bb453",
+      "sha256": "1c27df20d8d0a4ac1513c9f077ed1bf8c4aa11a36576bd78a5384e49a80f2b42",
       "bytes": 251
     },
     "src/persson_contact/__main__.py": {
@@ -288,16 +316,16 @@
       "bytes": 11277
     },
     "src/persson_contact/config.py": {
-      "sha256": "d24b6b1c4a0fba1cbe5cd0fb3b4652d741a85d7b9958cfe7f4dd86dfe5b22728",
-      "bytes": 8965
+      "sha256": "76c76470e068a15d67d1a9165f366cb498dbbfe427dc9f8158f56227d1e23c8b",
+      "bytes": 9011
     },
     "src/persson_contact/contact_configuration.py": {
       "sha256": "7ca2e42420d2c1915facc87afa2f8198b39e5f2f1ee0c1976e6c58893f3851ec",
       "bytes": 2377
     },
     "src/persson_contact/contact_friction.py": {
-      "sha256": "c21fc35b8f96b0c99fc8286d95a8b6479c1d1667249405df53ee8c8aad0cb4a2",
-      "bytes": 11561
+      "sha256": "1e39fddaff0eb0ee15ff3680e11c923bcaeba3b4751879fc3d07a04044318acc",
+      "bytes": 11679
     },
     "src/persson_contact/contact_friction_output.py": {
       "sha256": "bcb791905b562855a3fc4b825f2b280eaf97966c0192392445ee8d2b15663920",
@@ -344,8 +372,8 @@
       "bytes": 24865
     },
     "src/persson_contact/macro_output.py": {
-      "sha256": "5ff5fa903ef1f90ce7e503588d8f032e4a965cdac91abac2c46233ee3f71ce6d",
-      "bytes": 18362
+      "sha256": "94e3504d7632dc47fa69e2cfdb3004397b6cb46cc00de7454ec5e22daddf0d83",
+      "bytes": 18402
     },
     "src/persson_contact/macroscopic.py": {
       "sha256": "45b4f6d11d2bb5c323bdf56877cbb6c38575aaec1068f8edd4c3b2e8862cf65a",
@@ -372,8 +400,8 @@
       "bytes": 11287
     },
     "src/persson_contact/mixed_output.py": {
-      "sha256": "7dfa0d837b08cfd00c7aca36032db33d2cc1718c182332b7d8a1da8e1120c851",
-      "bytes": 24115
+      "sha256": "c9ef8f9a1e889d7f7746fc539c9eff8e345f6f293dc4488631b3d0dceb67c459",
+      "bytes": 24155
     },
     "src/persson_contact/mixed_transport.py": {
       "sha256": "f84c672fd8a38844e980c9b02bbdd4f14f9c2aa90ae324e2a7b858ce07f9ad83",
@@ -388,8 +416,8 @@
       "bytes": 3200
     },
     "src/persson_contact/psd.py": {
-      "sha256": "2074d0001af7deddb4cbcbb09a9f45429702ee933604016aa69b3295c0a7e366",
-      "bytes": 11946
+      "sha256": "b30185f3253c02bb69200425a28e83f7a95d27246f482f36047cad5b5cc38b1c",
+      "bytes": 12730
     },
     "src/persson_contact/shear.py": {
       "sha256": "c2be7c8df218a1550ffc50f1e4a87054be5c6d0d91eccab5c68ad0ad355c1e21",
@@ -411,6 +439,10 @@
       "sha256": "e802062c4377961ceab24a981fe331edf32ce82762a04ba058aea28095edf8c2",
       "bytes": 7394
     },
+    "src/persson_contact/surface_law.py": {
+      "sha256": "6ff76c4cc23981401d84f3f99e89e13273d8e9f0ab855003248526f8bc95b46c",
+      "bytes": 4112
+    },
     "src/persson_contact/table.py": {
       "sha256": "aea65c6a4cc291c1cef273e3c0a0ef4fe9b3a93a4903633256727e6bf06396ef",
       "bytes": 3864
@@ -418,6 +450,10 @@
     "src/persson_contact/table_cache.py": {
       "sha256": "4455d020bcf5df0fb0189b8cb5b64afc011a28f711af044f17f3093441991604",
       "bytes": 3464
+    },
+    "src/persson_contact/tasks.py": {
+      "sha256": "f892aafa72eb60a591d4ac6b16fdbe44d033d0dd4b354f48ed768dfe5644c2c6",
+      "bytes": 9736
     },
     "src/persson_contact/transport_table.py": {
       "sha256": "ecf404412f52ea5be53ab2809b692b6f4a05d121432e9c264baa5d3d291493d9",
@@ -432,13 +468,12 @@
       "bytes": 7313
     },
     "src/persson_contact/viscoelastic_output.py": {
-      "sha256": "c7141d3e816bc8baa359fd0ab96d1ddfab6bbb40e4903ba437bf547ae41137d9",
-      "bytes": 7621
+      "sha256": "99d6d1fd01b9e1aabdd8620995bec2b5173fed7370ac2566d009fbc0d8c8b4df",
+      "bytes": 7798
     },
     "src/persson_contact/workflow.py": {
       "sha256": "0df11cc51298047eb397180705a7d8a9b85684f48f185db50180b62665b29d97",
       "bytes": 11982
     }
-  },
-  "runtime_source_base_commit": "4c00444250cd62de707fe081a89a7dd86fa95840"
+  }
 }

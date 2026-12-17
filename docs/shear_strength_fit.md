@@ -37,7 +37,7 @@ speed_m_s,friction_coefficient
 | speed_m_s | 是 | 正的速度大小m/s；不接受0，当前不拟合静摩擦 |
 | friction_coefficient | 是 | 以总法向载荷归一化的阻力系数；按阻碍运动为正的统一约定 |
 | line_load_n_m | 否 | 总线载荷N/m；可逐行变化 |
-| normal_force_n | 否 | 总法向力N；有限曲面模式自动使用轴向长度B，旧圆柱模式填写contact_friction.transverse_width_m；Wprime=F_N/B |
+| normal_force_n | 否 | 总法向力N；有限曲面模式自动使用轴向长度B，圆柱也用 axial_length_m；Wprime=F_N/B |
 | background_friction_coefficient | 否 | 独立已知背景项；空白取0，正负按同一阻力约定 |
 | standard_uncertainty_mu | 否 | 摩擦系数的正的标准不确定度；加权拟合时参与点必须填写 |
 | use_for_fit | 否 | true/false或1/0；空白为true，false作留出验证 |
@@ -48,15 +48,14 @@ speed_m_s,friction_coefficient
 
 ## 参数与来源
 
-开启RUN_SHEAR_STRENGTH_FIT时关闭独立泄漏、干接触、干摩擦和混合润滑任务；内部自动依赖所需模块。共用物理参数仍在原分组，不再复制一套“拟合材料”。
+选择 TASK='strength_fit'，润滑状态 mixed；内部自动依赖所需模块。共用物理参数仍在原分组，不再复制一套“拟合材料”。
 
 | 参数 | 定义 |
 | --- | --- |
-| model | 当前只拟合constant_shear_strength |
+| fit_model | 当前只拟合 constant |
 | experiment_file | 相对于项目根目录的.xlsx或.csv实验文件路径 |
 | source | simulate或saved_forward |
-| source_parameters.simulate | 当前无额外参数，使用共用物理输入 |
-| source_parameters.saved_forward.directories | 已完成混合润滑结果目录列表，每个目录含mixed_cases.csv与mixed_diagnostics.json |
+| saved_forward_directories | 已完成混合润滑结果目录列表，每个目录含mixed_cases.csv与mixed_diagnostics.json |
 | reference_strength_pa | 参考倍率的强度尺度，默认1e6Pa |
 | sliding_direction | 下平面方向+1或-1 |
 | weighting | equal等权；standard_uncertainty_mu使用测量标准不确定度的倒方差 |

@@ -31,15 +31,24 @@ def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
         reference_temperature_c=raw['reference_temperature_c'],temperature_c=raw['temperature_c'],
         shift_factors_file=path(raw.get('shift_factors_file')),shift_factors=raw.get('shift_factors'),
         modulus_type=raw.get('modulus_type','young'),frequency_policy=raw.get('frequency_policy','error'))
-    psd_raw=parameters['psd'];psd_path=path(psd_raw['path']);psd=read_psd(psd_path,psd_raw.get('scale_c',1.))
+    psd_raw=parameters['psd'];psd_path=path(psd_raw['path']);psd=read_psd(psd_path,psd_raw.get('scale_c',1.),cutoff=psd_raw)
     pressures=raw.get('pressures_pa');speeds=raw.get('speeds_m_s')
     for values in (pressures,speeds):
         if (not isinstance(values,(list,tuple)) or not values or any(isinstance(v,bool) or not np.isfinite(v) or v<=0 for v in values)):
             raise ValueError('Provide nonempty positive pressures_pa and speeds_m_s; static friction is excluded')
     strength=parameters.get('contact_friction',{})
-    if strength.get('model','constant_shear_strength')!='constant_shear_strength':raise NotImplementedError('First dry viscoelastic task supports constant interface shear strength only')
-    tau=strength.get('model_parameters',{}).get('constant_shear_strength',{}).get('shear_strength_pa')
-    if isinstance(tau,bool) or tau is None or not np.isfinite(tau) or tau<0:raise ValueError('Provide nonnegative interface shear_strength_pa; use explicit zero to isolate hysteresis')
+    from .surface_law import SpeedLaw
+    from .contact_friction import make_shear_strength
+    if strength.get('model') == 'speed_law':
+        law = SpeedLaw(strength['model_parameters']['speed_law'],base,curve.aT)
+        tau = None
+        stress = law.stress
+    elif strength.get('model','constant_shear_strength') == 'constant_shear_strength':
+        tau = make_shear_strength(strength,base).shear_strength_pa
+        def stress(speed):
+            return tau
+    else:
+        raise NotImplementedError('Unsupported flat dry shear law')
     qn=raw.get('q_intervals',512);an=raw.get('angular_points',64);kappa=raw.get('kappa',.5)
     tolerance=raw.get('relative_tolerance',.002)
     if isinstance(tolerance,bool) or not np.isfinite(tolerance) or not 0<tolerance<.1:raise ValueError('Invalid relative_tolerance')
@@ -52,12 +61,12 @@ def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
     cases=[]
     for p in pressures:
         for v in speeds:
-            cases.append(model.evaluate(p,v,tau));print(f'黏弹干摩擦：p={p:g} Pa, v={v:g} m/s, mu_visco={cases[-1]["mu_viscoelastic"]:.6g}',flush=True)
+            cases.append(model.evaluate(p,v,float(stress(v))));print(f'黏弹干摩擦：p={p:g} Pa, v={v:g} m/s, mu_visco={cases[-1]["mu_viscoelastic"]:.6g}',flush=True)
     checks=[]
     for label,probe in [('q',PerssonViscoelasticFriction(psd,curve,q_intervals=2*qn,angular_points=an,kappa=kappa)),
                         ('angle',PerssonViscoelasticFriction(psd,curve,q_intervals=qn,angular_points=2*an,kappa=kappa))]:
         for c in cases:
-            fine=probe.evaluate(c['pressure_pa'],c['speed_m_s'],tau)
+            fine=probe.evaluate(c['pressure_pa'],c['speed_m_s'],float(stress(c['speed_m_s'])))
             for field in ('mu_viscoelastic','relative_contact_area'):
                 difference=abs(fine[field]-c[field]);limit=1e-10+tolerance*max(abs(fine[field]),abs(c[field]))
                 checks.append({'check':label,'pressure_pa':c['pressure_pa'],'speed_m_s':c['speed_m_s'],'quantity':field,
@@ -67,7 +76,7 @@ def run_viscoelastic_project(parameters,*,base_directory,save_plots=True):
         'contact_configuration':{'rough_surface':rough,'deformable_body':body,'rigid_body':'lower' if body=='upper' else 'upper'},
         'material':curve.diagnostics,'psd_sha256':hashlib.sha256(psd_path.read_bytes()).hexdigest(),
         'q0_m_inv':psd.q0,'q1_m_inv':psd.q1,'q_intervals':qn,'angular_points':an,'kappa':kappa,
-        'shear_strength_pa':float(tau),'parameters_snapshot':parameters,'cases':cases,'checks':checks,
+        'shear_strength_pa':tau, 'strength_by_speed_pa':[float(stress(v)) for v in speeds],'parameters_snapshot':parameters,'cases':cases,'checks':checks,
         'limitations':['No macro viscoelastic deformation/rolling loss, fluid coupling, adhesion force, flash heating or nonlinear softening.',
             'mu_adhesive means interface shear tau*A/F, not a normal adhesive-force model.',
             'mu_fluid is zero because this task is dry. Mixed-lubrication and fitting tasks still reject viscoelastic materials.',

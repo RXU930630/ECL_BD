@@ -1,6 +1,6 @@
 # 正向混合摩擦：统一谱与原版输入
 
-固定发布包的基准配置默认开启 `RUN_MIXED_FRICTION=True`，关闭泄漏、独立干接触和拟合。直接在项目根目录运行 `python main.py`。独立 `COMPUTE_SHEAR_FLOW=False` 正确，混合润滑内部一直使用剪切流动。
+默认 friction + mixed 使用该基准，运行 python main.py。
 
 ## 统一基准
 

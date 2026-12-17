@@ -63,9 +63,9 @@ def prepare_mixed(parameters,base):
 
 def make_contact_database(parameters,base,macro,solver,hertz,elastic,opts):
     psd_raw=parameters.get('psd',{})
-    _keys(psd_raw,{'path','scale_c','tail_is_extrapolated'},'psd')
+    _keys(psd_raw,{'path','scale_c','tail_is_extrapolated','rms_slope','wavevector'},'psd')
     path=Path(psd_raw['path']);path=path if path.is_absolute() else base/path
-    psd=read_psd(path,psd_raw.get('scale_c',1.))
+    psd=read_psd(path,psd_raw.get('scale_c',1.),cutoff=psd_raw)
     model=PerssonModel(psd,hertz.effective_modulus_pa,opts.gamma,n_q=opts.n_q,
         pdf_afact=opts.pdf_afact,pdf_log_step=opts.pdf_log_step,
         pdf_max_relative_contact_area=opts.pdf_max_relative_contact_area,

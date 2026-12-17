@@ -115,6 +115,9 @@ def make_shear_strength(raw,base_directory=Path('.')):
     if not isinstance(presets,dict):raise ValueError('model_parameters must be a dictionary')
     selected=presets.get(name,{})
     if not isinstance(selected,dict):raise ValueError('Selected shear parameters must be a dictionary')
+    if name=='speed_law':
+        from .surface_law import SpeedLaw
+        return SpeedLaw(selected, base_directory)
     fields={'constant_shear_strength':{'shear_strength_pa'},
         'gaussian_log_velocity':{'baseline_pa','amplitude_pa','peak_velocity_m_s','width_decades'},
         'custom':{'module_file','function','parameters'}}

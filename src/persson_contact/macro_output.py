@@ -91,9 +91,9 @@ def run_macro_project(parameters,*,base_directory,save_plots=True,compute_contac
     table=None;psd_sha=None;closure=None
     if kind=='persson':
         psd_raw=parameters.get('psd',{})
-        _keys(psd_raw,{'path','scale_c','tail_is_extrapolated'},'psd')
+        _keys(psd_raw,{'path','scale_c','tail_is_extrapolated','rms_slope','wavevector'},'psd')
         path=Path(psd_raw['path']);path=path if path.is_absolute() else base/path
-        psd=read_psd(path,psd_raw.get('scale_c',1.))
+        psd=read_psd(path,psd_raw.get('scale_c',1.),cutoff=psd_raw)
         psd_sha=hashlib.sha256(path.read_bytes()).hexdigest()
         options=Options(**parameters.get('options',{}))
         model=PerssonModel(psd,hertz.effective_modulus_pa,options.gamma,n_q=options.n_q,

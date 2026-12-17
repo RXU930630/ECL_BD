@@ -32,13 +32,11 @@ master_curve.dat、shift_factors.dat及roughness.dat均在示例目录中。
 
 ## 日常参数与开关
 
-main.py打开RUN_VISCOELASTIC_FRICTION，关闭所有其他任务及独立流动开关。
-material.model='viscoelastic'，填写master_curve_file、poisson_ratio；
-删除young_modulus_pa/effective_modulus_pa或设为None，不允许同时指定固定模量。
-宏观构型中显式设置deformable_body='lower'或'upper'，粗糙度必须位于相反的刚体侧。
-此任务中上下位置只标明材料与粗糙度归属；速度是两体相对速度大小。
-不求宏观圆柱压力/变形，所以输入的是viscoelastic.pressures_pa，不是总力或线载荷。
-参考示例脚本中的完整参数字典，可直接换成自己的文件与温度。
+在 main.py 选择 friction。在 parameters.py 选择 MATERIAL.model=viscoelastic、
+ROUGHNESS.rough_surface=lower、MATERIAL.deformable_body=upper、GEOMETRY.type=flat、
+LUBRICATION.regime=dry 和 CONDITIONS.load_type=pressure。输入速度大小，单位 m/s。
+可交换上下体，但粗糙度须在刚体侧。仅给总力时用平面面积换算名义压力。
+材料库格式见 [材料说明](../inputs/materials/README.md)。旧版底层字典调用仍可用。
 
 ## 理论与摩擦分解
 

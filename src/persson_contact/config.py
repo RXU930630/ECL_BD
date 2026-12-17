@@ -156,7 +156,7 @@ def problem_from_mapping(raw, base_directory=Path('.')) -> tuple[Problem, Option
     material = parse_material(raw['material'], base_directory)
     effective_modulus = material.elastic_modulus()
     psd_config = raw["psd"]
-    _keys(psd_config, {"path", "scale_c", "tail_is_extrapolated", "q_unit", "c_unit"}, "psd")
+    _keys(psd_config, {"path", "scale_c", "tail_is_extrapolated", "q_unit", "c_unit", "rms_slope", "wavevector"}, "psd")
     if not isinstance(psd_config.get("path"), str) or not psd_config["path"].strip():
         raise ValueError("psd.path must be a nonempty filename")
     if psd_config.get("q_unit", "m^-1") != "m^-1" or psd_config.get("c_unit", "m^4") != "m^4":
@@ -164,7 +164,7 @@ def problem_from_mapping(raw, base_directory=Path('.')) -> tuple[Problem, Option
     psd_path = Path(psd_config["path"])
     if not psd_path.is_absolute():
         psd_path = Path(base_directory) / psd_path
-    psd = read_psd(psd_path, psd_config.get("scale_c", 1.0))
+    psd = read_psd(psd_path, psd_config.get("scale_c", 1.0), cutoff=psd_config)
     opts = raw["options"]
     _keys(opts, {"gamma", "n_q", "pdf_afact", "n_gap", "critical_relative_contact_area", "critical_area_tolerance",
                   "pdf_log_step", "pdf_max_relative_contact_area",

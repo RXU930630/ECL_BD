@@ -2,7 +2,7 @@
 
 从本次编码修复起，GitHub 的 `stable` 分支作为固定的纯净下载入口，下载和解压目录名不再按当次任务更换。版本记录在 `PACKAGE_MANIFEST.json` 与程序内部；“stable”表示固定的发布入口与文件接口，不代表物理模型已完成全部实验验证。
 
-程序仍由 main.py 选择任务，parameters.py 指定工况及 OUTPUT_DIRECTORY。修复不会自动切换你的任务、几何、PSD、载荷、速度或输出目录。正向与拟合是不同任务，各自的文件名称和字段固定；今后的兼容修复不重命名已有文件、列或工作表。格式若确实必须不兼容变更，需要先说明并提供迁移方法。
+程序仍由 main.py 选择任务，parameters.py 指定工况，main.py 设置 OUTPUT_DIRECTORY。修复不会自动切换你的任务、几何、PSD、载荷、速度或输出目录。正向与拟合是不同任务，各自的文件名称和字段固定；今后的兼容修复不重命名已有文件、列或工作表。格式若确实必须不兼容变更，需要先说明并提供迁移方法。
 
 ## 固定结果
 
@@ -36,7 +36,7 @@ python scripts/recover_fit.py "C:\你的旧项目目录"
 
 脚本读取旧项目现有参数，检查其记录确为失败状态，再复用完整正向解，在临时目录完成拟合。只有全部所需速度和载荷都能匹配且输出成功后，才将固定名称的拟合文件保存回**原输出目录**；旧失败文件备份在 `runtime_backup/fit_before_recovery`。原 main.py、parameters.py、正向解及输入文件不改写。已完成的拟合不会覆盖；恢复失败也不替换原结果。原精度核查失败或缺失时仍明确提示，不把恢复拟合当作通过精度核查。
 
-如果希望手动复用：原输出目录的 `forward/load_000` 等目录中 `mixed_cases.csv` 完整且 `mixed_diagnostics.json` 的 `workflow_status` 为 `complete` 时，将 `shear_strength_fit.source` 设为 `saved_forward`，在对应 `directories` 中填写原正向目录；全部所需载荷、速度都必须有成功解。手动调用普通任务时仍需选择空输出目录，输出文件名和格式保持相同。
+如果希望手动复用：原输出目录的 `forward/load_000` 等目录中 `mixed_cases.csv` 完整且 `mixed_diagnostics.json` 的 `workflow_status` 为 `complete` 时，将 `STRENGTH_FIT.source` 设为 `saved_forward`，在`saved_forward_directories` 中填写原正向目录；全部所需载荷、速度都必须有成功解。手动调用普通任务时仍需选择空输出目录，输出文件名和格式保持相同。
 
 编码失败可能留下空的 `mixed_numerical_checks.json`，不能把它视为通过或已完成核查。复用旧解时没有完整数值核查记录，会明确标记未核查。若主 `mixed_diagnostics.json` 也不完整，则不能直接复用，需要更新后重算相应正向工况。
 
@@ -92,10 +92,10 @@ mu total = predicted_total_coefficient（包含表格明确提供的 background_
 
 ## 多载荷正向计算及构型预留（rc10）
 
-RUN_MIXED_FRICTION 正向任务中，macro_contact.line_load_n_m 既接受单个N/m数值，
+friction + mixed 正向任务中，CONDITIONS.line_load_n_m 既接受单个N/m数值，
 也接受非空、正值、无重复的列表，例如 [310.,910.,1510.,2110.]。或者用
 normal_force_n=[31.,91.,151.,211.] 输入总力N，再按轴向长度逐项换算一次。
-两种载荷字段不能同时给出。输入顺序即运行顺序；先校验所有工况再开始。
+用 CONDITIONS.load_type 选择生效的载荷字段。输入顺序即运行顺序；先校验所有工况再开始。
 单值输入保持原目录结构；列表输入生成固定的load_000、load_001…子目录，
 其中的文件名、列名与单载荷输出一致；每个载荷分别执行速度扫描和数值核查。
 根目录 mixed_cases.csv / mixed_results.xlsx 汇总所有工况，增加load_index、
@@ -107,13 +107,6 @@ mixed_diagnostics.json记录运行状态与各载荷状态；中途失败不会�
 后续saved_forward拟合请明确选择这些单载荷子目录，不能将批量汇总目录作为单一载荷。
 fit仍按实验表组织载荷，不使用正向载荷列表作为实验来源。
 
-旧psd配置继续有效。新增可选roughness_parameters.upper/lower块，每块包含
-path、scale_c、tail_is_extrapolated。仅按mixed_friction.rough_surface读取选中侧，
-另一侧不打开文件。新接口选中path不为空时，旧psd.path应为None；同时给出不一致
-来源会报错。当前只实现upper/lower，both是双侧粗糙预留选择，会明确报未实现，
-不会合并两谱。下表面PSD路径的预留不意味着双侧粗糙模型已经实现。
-
-macro_contact.deformable_body支持upper；lower作为下一阶段真实下壁变形与黏弹
-运动学接口预留，选择会报未实现。旧body_representation继续兼容；新模板不要求
-重复填写它。material.model=viscoelastic及master_curve_file仍为预留，不会用固定
-弹性模量代算。当前实际计算范围保持单侧粗糙、上壁弹性等效表示、牛顿无滑移。
+ROUGHNESS.rough_surface 选择 upper 或 lower，仅打开选中侧的 PSD。
+MATERIAL.deformable_body 在圆柱任务中只支持 upper。均匀干摩擦允许上下互换，
+条件是粗糙度位于刚体一侧。黏弹性适用范围见[黏弹性说明](viscoelastic.md)。

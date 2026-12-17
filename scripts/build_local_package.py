@@ -16,7 +16,9 @@ import zipfile
 
 def package_files(root):
     root=Path(root)
-    names=['main.py','parameters.py','pyproject.toml','requirements.txt',
+    names=['main.py','numerical.py','scripts/materials.py','scripts/verify_inputs.py',
+        'inputs/materials/DemoSLS/material.json','inputs/materials/DemoSLS/master_curve.dat',
+        'inputs/materials/DemoSLS/shift_factors.dat','inputs/materials/README.md','parameters.py','pyproject.toml','requirements.txt',
         'docs/local_run.md','docs/viscoelastic.md','docs/shear_strength_fit.md','docs/finite_geometry.md','docs/mixed_numerical_checks.md','docs/output_format.md',
         'inputs/experiment_template.xlsx','inputs/experiment_template.csv','scripts/create_experiment_workbook.py',
         'examples/data/roughness_psd.dat','examples/data/seal_pressure_profile.csv',
@@ -36,69 +38,20 @@ def package_files(root):
 
 
 def trial_preset(files,preset):
-    """Configure the same runtime for the agreed local cylinder experiment."""
-    if preset is None:return files
-    if preset=='mixed_benchmark':return mixed_benchmark_preset(files)
-    if preset!='silicone_cylinder':raise ValueError('Unknown local trial preset')
-    files=dict(files)
-    text=files['parameters.py'].decode()
-    changes=[('当前为Hertz示例；功能开关在 main.py。','当前为有限圆柱曲面硅油实验工况；拟合已在 main.py 开启。'),
-        ("'description': 'Hertz example.'","'description': 'Finite cylindrical rubber pad, silicone oil; local trial.'"),
-        ("'young_modulus_pa': 3.0e6","'young_modulus_pa': 1.8e6"),
-        ("'geometry': 'cylinder_plane'","'geometry': 'finite_cylindrical_pad'"),
-        ("'line_load_n_m': 100.,","'normal_force_n': 100.,"),
-        
-        ("'lower_wall_velocities_m_s': [0., 1e-4, 1e-3, 1e-2]","'lower_wall_velocities_m_s': [1e-6, 3e-6, 1e-5, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2]"),
-        ("'viscosity_pa_s': 0.1","'viscosity_pa_s': 1.0"),
-        ]
-    for before,after in changes:
-        if text.count(before)!=1:raise ValueError(f'Cannot apply trial configuration: {before}')
-        text=text.replace(before,after)
-    text=text.replace("'normal_force_n': 100.,         # N/m；可用'normal_force_n':100.替换本行（不能同时给），程序自动除以B",
-        "'normal_force_n': 100.,        # 默认总力N；CSV逐行的40/100/160N覆盖此值，自动除以轴向长度B")
-    entry=files['main.py'].decode().replace('RUN_LEAKAGE = True','RUN_LEAKAGE = False').replace(
-        'RUN_SHEAR_STRENGTH_FIT = False','RUN_SHEAR_STRENGTH_FIT = True')
-    compile(text,'parameters.py','exec');compile(entry,'main.py','exec')
-    files['parameters.py']=text.encode();files['main.py']=entry.encode()
-    files['README.md']=("本包已预填本次硅油实验几何、材料与黏度，并开启独立拟合。请用Excel填写 inputs/experiment.xlsx 后运行；"
-        "该文件不含你的实测摩擦数据。默认100N仅用于CSV未给载荷的行。详见 docs/finite_geometry.md。\n\n".encode()+files['README.md'])
-    return files
-
-
-def mixed_benchmark_preset(files):
-    """Same common PSD/physical conditions as the pristine Fortran anchor."""
-    files=dict(files);text=files['parameters.py'].decode()
-    changes=[
-        ('当前为Hertz示例；功能开关在 main.py。','当前为统一合成谱的正向混合摩擦对照；不是硅油实验拟合。'),
-        ("'description': 'Hertz example.'","'description': 'Common synthetic PSD mixed-friction forward comparison.'"),
-        ("'path': 'examples/data/roughness_psd.dat'","'path': 'inputs/mixed_benchmark_psd.dat'"),
-        ("'tail_is_extrapolated': True","'tail_is_extrapolated': False"),
-        ("'line_load_n_m': 100.,","'line_load_n_m': 2.,"),
-        ("'domain_half_width_m': None","'domain_half_width_m': 0.0006770275002573076"),
-        ("'lower_wall_velocities_m_s': [0., 1e-4, 1e-3, 1e-2]",
-         "'lower_wall_velocities_m_s': [1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3]"),
-        ("'shear_strength_pa': None, # 必填实验值，Pa；不由E或PSD推断，不默认猜测",
-         "'shear_strength_pa': 1e6, # 对照公开假设tau=1MPa；不是实验拟合结果"),
-        ("'transverse_width_m': None","'transverse_width_m': 0.01"),
-        ("'transport_points': 161","'transport_points': 41"),
-        ("'cells': 257","'cells': 129"),
-        ("'maximum_pressure_pa': 2e6","'maximum_pressure_pa': 2e5"),
-        ("'points': 1201","'points': 601"),
-        ("'n_q': 256","'n_q': 128"),
-        ("'pdf_log_step': 0.01","'pdf_log_step': 0.1"),
-        ]
-    for before,after in changes:
-        if text.count(before)!=1:raise ValueError('Cannot apply benchmark preset: '+before)
-        text=text.replace(before,after)
-    entry=files['main.py'].decode().replace('RUN_LEAKAGE = True','RUN_LEAKAGE = False').replace(
-        'RUN_MIXED_FRICTION = False','RUN_MIXED_FRICTION = True').replace(
-        'COMPUTE_PRESSURE_FLOW = True','COMPUTE_PRESSURE_FLOW = False')
-    compile(text,'parameters.py','exec');compile(entry,'main.py','exec')
-    files['parameters.py']=text.encode();files['main.py']=entry.encode()
-    files['README.md']=('本包默认开启统一合成谱的正向混合摩擦及数值核查，可直接运行 python main.py。'
-        'tau=1MPa为对照假设。配套原版输入和运行说明见 examples/mixed_comparison/README.md。'
-        '默认有限截断区间存在已知敏感性，核查提示needs_attention是预期诊断，并非非线性求解失败。'
-        '核查结果不会替换主结果。实验参数示例为 examples/silicone_forward_parameters.py。\n\n'.encode()+files['README.md'])
+    if preset is None or preset=='mixed_benchmark':
+        return files
+    if preset!='silicone_cylinder':
+        raise ValueError('Unknown local trial preset')
+    files = dict(files)
+    files['parameters.py'] += b"""
+# Silicone trial, supply experiment.xlsx before fitting
+MATERIAL['elastic']['young_modulus_pa'] = 1.8e6
+GEOMETRY['type'] = 'finite_cylindrical_pad'
+ROUGHNESS['upper'].update(path='examples/data/roughness_psd.dat', tail_is_extrapolated=True)
+CONDITIONS.update(load_type='normal_force', normal_force_n=100.)
+FLUID['viscosity_pa_s'] = 1.
+"""
+    files['main.py'] = files['main.py'].replace(b"TASK = 'friction'", b"TASK = 'strength_fit'")
     return files
 
 
@@ -111,9 +64,9 @@ def build_package(root,output,*,preset=None):
     files=trial_preset(package_files(root),preset)
     try:commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,stderr=subprocess.DEVNULL).decode().strip()
     except (OSError,subprocess.CalledProcessError):commit=None
-    metadata={'project':'ECL_BD','version':version,'channel':'local-trial-release-candidate',
+    metadata={'project':'ECL_BD','version':version,'channel':'viscoelastic-development',
         'source_base_commit':commit,'configuration_preset':preset,
-        'status':'Numerically checked candidate; first local experimental trial pending.',
+        'status':'Three-file interface. Viscoelasticity limited to uniform dry contact.',
         'scope':'Runtime source and input templates only; no historical calculation results or experimental data.',
         'files':{name:{'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)} for name,data in sorted(files.items())}}
     files['PACKAGE_MANIFEST.json']=(json.dumps(metadata,indent=2,ensure_ascii=False)+'\n').encode()

@@ -1,33 +1,23 @@
 # 直接输入有限圆柱曲面的尺寸
 
-`macro_contact.geometry='finite_cylindrical_pad'`用于已知曲率的有限胶块。泄漏任务仍读取自己的`leakage.geometry`，不受这里影响。宏观干接触、固体摩擦、混合润滑和剪切强度拟合共用此几何。
+`GEOMETRY['type']='finite_cylindrical_pad'` 用于已知曲率的有限胶块。密封几何独立设置。
 
 ```python
-'macro_contact': {
-    'geometry': 'finite_cylindrical_pad',
-    'geometry_parameters': {
-        'finite_cylindrical_pad': {
-            'outer_radius_m': 0.17,
-            'axial_length_m': 0.10,
-            'sliding_length_m': 0.03,
-            'length_definition': 'projected',
-            'rubber_thickness_m': 0.02,
-        },
-    },
-    'normal_force_n': 100.,
-    # 保留其余elastic_model、solver、contact_table等设置
-},
+GEOMETRY['finite_cylindrical_pad'].update(
+    outer_radius_m=0.17, axial_length_m=0.10, sliding_length_m=0.03,
+    length_definition='projected', rubber_thickness_m=0.02)
+CONDITIONS.update(load_type='normal_force', normal_force_n=100.)
 ```
 
 曲率半径是粘贴成形后外表面的半径。轴向长度是垂直于滑动方向的长度。`projected`表示流向长度在平面上的投影，本例自动生成`[-0.015,0.015] m`。如果3cm是沿圆弧测量，选择`arc_length`，边界自动改为`±R*sin(length/(2R))`。表面采用真实圆弧矢高`g(x)=x²/(R+sqrt(R²-x²))`。
 
 `rubber_thickness_m`仅记录实验尺寸。弹性仍采用既有平面应变半空间模型，不引入有限厚度、刚性背衬粘接约束、轴向端部效应或贴合预应力。有限表面范围和有限尺寸弹性是不同的近似层次。
 
-不需要填写或估计`domain_half_width_m`；有限曲面模式忽略它。旧`cylinder_plane`模式继续使用局部抛物线和人工指定的远场截断范围。
+不需要填写或估计`domain_half_width_m`；有限曲面模式忽略它。旧`cylinder_plane`模式继续使用局部抛物线，默认自动取六倍 Hertz 半宽。
 
 ## 载荷与拟合
 
-`normal_force_n`填总力N，程序用轴向长度B自动换算`W'=F/B`。也可改用`line_load_n_m`直接填N/m；两项不能同时给非空值。`contact_friction.transverse_width_m`在有限模式留`None`即可，若手填则必须等于轴向长度，以免重复宽度产生冲突。
+`normal_force_n`填总力N，程序用轴向长度B自动换算`W'=F/B`。也可改用`line_load_n_m`直接填N/m；用 load_type 选择生效项，轴向长度只在几何中填写。
 
 本例40、100、160N分别对应400、1000、1600N/m。一次拟合可以包含全部载荷：每行填写速度m/s、摩擦系数和总力N，例如：
 

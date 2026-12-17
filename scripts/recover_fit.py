@@ -13,7 +13,15 @@ import tempfile
 
 def recover_fit(project):
     project=Path(project).resolve()
-    parameters=deepcopy(runpy.run_path(str(project/'parameters.py'))['PARAMETERS'])
+    from types import SimpleNamespace
+    sys.path[:0] = [str(project),str(project/'src')]
+    user = runpy.run_path(str(project/'parameters.py'))
+    if 'PARAMETERS' in user:
+        parameters = deepcopy(user['PARAMETERS'])
+    else:
+        from persson_contact.tasks import prepare
+        output = runpy.run_path(str(project/'main.py'))['OUTPUT_DIRECTORY']
+        parameters, _ = prepare(SimpleNamespace(**user),'strength_fit',project,output)
     out=Path(parameters['output_directory'])
     out=out if out.is_absolute() else project/out
     failure=out/'fit_diagnostics.json'

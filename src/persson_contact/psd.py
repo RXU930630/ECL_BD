@@ -226,7 +226,7 @@ def _number(token: str, line: int) -> float:
     return result
 
 
-def read_psd(path: str | Path, scale_c: float = 1.0) -> PowerSpectrum:
+def read_psd(path: str | Path, scale_c: float = 1.0, *, cutoff=None) -> PowerSpectrum:
     """Read ROADTYPE, q0, qr, q1, h0, H followed by log10(q), log10(C).
 
     This reader has a fixed SI/isotropic-2D convention.  It does not infer
@@ -254,5 +254,21 @@ def read_psd(path: str | Path, scale_c: float = 1.0) -> PowerSpectrum:
         raise ValueError("PSD requires at least two numerical data rows")
     data = np.asarray(rows)
     q0, qr, q1, h0, hurst = header
-    return PowerSpectrum(data[:, 0], data[:, 1], q0, qr, q1,
+    spectrum = PowerSpectrum(data[:, 0], data[:, 1], q0, qr, q1,
                          lines[0].strip(), h0, hurst, scale_c)
+    keys = {'wavevector','rms_slope'}.intersection(cutoff or {})
+    if not keys:
+        return spectrum
+    if len(keys) != 1:
+        raise ValueError('Choose only one PSD cutoff')
+    key = keys.pop()
+    limit = _positive_finite(cutoff[key], key)
+    if key == 'rms_slope':
+        from scipy.optimize import brentq
+        if limit > spectrum.rms_slope:
+            raise ValueError(f'目标 RMS slope 超出原谱最大值 {spectrum.rms_slope:g}，不自动延长尾段')
+        limit = brentq(lambda q: math.sqrt(2*math.pi*spectrum.moment(3,upper=q))-limit, q0, q1)
+    if not q0 < limit <= q1:
+        raise ValueError(f'截止波数须在 ({q0:g}, {q1:g}] 内')
+    from dataclasses import replace
+    return replace(spectrum,q1=limit,qr=min(qr,limit))
