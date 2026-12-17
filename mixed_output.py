@@ -172,30 +172,42 @@ def _run_mixed_project(parameters,*,base_directory,save_plots=True,_cache=None,_
                         break
                 else:raise ValueError("No connected dry seed")
                 print(f"干接触初值阻断，起始线载荷 {trial.line_load_n_m:g} N/m，目标 {hertz.line_load_n_m:g} N/m",flush=True)
-                seed_speed=np.copysign(max(abs(speed),1e-5),speed) if speed else speed
-                start,steps=solve_mixed_continuation(elastic,trial,law,transport.at_velocity,seed_speed,seed,
-                    inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit)
-                w=trial.line_load_n_m
-                step=w*.2
-                while w<hertz.line_load_n_m:
-                    target=min(w+step,hertz.line_load_n_m)
-                    try:
-                        start=solve_mixed(elastic,replace(hertz,line_load_n_m=target),law,transport.at_velocity(seed_speed),start,
-                            inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit)
-                    except ValueError:
-                        step*=.5
-                        if step<1e-5*hertz.line_load_n_m:raise
-                        continue
-                    w=target
-                    steps.append(dict(line_load_n_m=w,iterations=start.iterations))
-                    print(f'加载延续 W={w:g} N/m, v={seed_speed:g} m/s',flush=True)
-                    step*=1.5
-                v,continuation=start,steps
-                while abs(seed_speed)>abs(speed):
-                    next_speed=np.copysign(max(abs(speed),abs(seed_speed)*0.5),speed)
-                    v,extra=solve_mixed_continuation(elastic,hertz,law,transport.at_velocity,next_speed,v,inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit,initial_velocity_m_s=seed_speed,initial_inlet_pressure_pa=pin,initial_outlet_pressure_pa=pout)
-                    continuation.extend(extra)
-                    seed_speed=next_speed
+                def load_at(seed_speed):
+                    # Always restart from the connected dry seed on the same grid.
+                    start,steps=solve_mixed_continuation(elastic,trial,law,transport.at_velocity,seed_speed,seed,
+                        inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit)
+                    w=trial.line_load_n_m
+                    step=w*.2
+                    while w<hertz.line_load_n_m:
+                        target=min(w+step,hertz.line_load_n_m)
+                        try:
+                            start=solve_mixed(elastic,replace(hertz,line_load_n_m=target),law,transport.at_velocity(seed_speed),start,
+                                inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit)
+                        except ValueError:
+                            step*=.5
+                            if step<1e-5*hertz.line_load_n_m:raise
+                            continue
+                        w=target
+                        steps.append(dict(line_load_n_m=w,iterations=start.iterations))
+                        print(f'加载延续 W={w:g} N/m, v={seed_speed:g} m/s',flush=True)
+                        step*=1.5
+                    v,continuation=start,steps
+                    while abs(seed_speed)>abs(speed):
+                        next_speed=np.copysign(max(abs(speed),abs(seed_speed)*0.5),speed)
+                        v,extra=solve_mixed_continuation(elastic,hertz,law,transport.at_velocity,next_speed,v,inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit,initial_velocity_m_s=seed_speed,initial_inlet_pressure_pa=pin,initial_outlet_pressure_pa=pout)
+                        continuation.extend(extra)
+                        seed_speed=next_speed
+                    return v,continuation
+
+                initial_speed=np.copysign(max(abs(speed),1e-5),speed) if speed else speed
+                try:
+                    v,continuation=load_at(initial_speed)
+                except ValueError as exc:
+                    if initial_speed==speed or not any(msg in str(exc) for msg in
+                            ('Newton','line search','did not converge','connected positive mobility')):
+                        raise
+                    print(f'延续失败 ({exc})，从干接触初值按目标速度 {speed:g} m/s 重新加载',flush=True)
+                    v,continuation=load_at(speed)
             else:
                 v,continuation=solve_mixed_continuation(elastic,hertz,law,transport.at_velocity,speed,start,
                     inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit,
