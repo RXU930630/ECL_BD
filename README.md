@@ -1,6 +1,11 @@
+# ECL_BD 0.2.0rc10 · 稳定使用版
+
+[下载 RC10 纯净程序包（ZIP）](https://github.com/RXU930630/ECL_BD/archive/refs/heads/stable.zip) · [输入输出说明](docs/output_format.md)
+
+支持多载荷顺序计算、自动查表缓存和 Excel 拟合。黏弹性功能仍在开发分支，未包含在 RC10 中。
+
 本包默认开启统一合成谱的正向混合摩擦及数值核查，可直接运行 python main.py。tau=1MPa为对照假设。配套原版输入和运行说明见 examples/mixed_comparison/README.md。默认有限截断区间存在已知敏感性，核查提示needs_attention是预期诊断，并非非线性求解失败。核查结果不会替换主结果。实验参数示例为 examples/silicone_forward_parameters.py。
 
-# ECL_BD 0.2.0rc6 — 本地试运行版（候选稳定版）
 
 这是完整的Python运行源码包，供首次本地计算和实验拟合使用。包含现有接触、泄漏、宏观形变、混合润滑和界面剪切强度拟合功能；不包含历史计算结果、原Fortran包、开发测试数据、缓存或实验数据。安装依赖需要联网；计算与拟合在本地运行，不需要云端服务。
 

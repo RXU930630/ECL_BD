@@ -8,8 +8,8 @@
   "scope": "Runtime source and input templates only; no historical calculation results or experimental data.",
   "files": {
     "README.md": {
-      "sha256": "7fc89b500b418d4f35e467fc357d5ded249bd69d82097525af5c4bc9bfcf6d88",
-      "bytes": 6423
+      "sha256": "e68b32ffab40019be63f9900c046271b7c50f374fc0befd062aa5a20fe53cbcd",
+      "bytes": 6683
     },
     "docs/finite_geometry.md": {
       "sha256": "880375e8a9a5ba8950e9de3e7d3cffb952f6a752f4f041270e57d27448b57628",
