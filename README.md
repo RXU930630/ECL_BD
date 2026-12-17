@@ -1,4 +1,4 @@
-# ECL_BD · 0.3.0.dev4
+# ECL_BD · 0.3.0.dev5
 
 在项目根目录运行，建议 Python 3.12，最低 3.11。
 
@@ -74,7 +74,8 @@ INTERFACE['model'] = 'gaussian'
 
 ## Rubber Friction 等温对照
 
-独立黏弹干摩擦默认采用原版 AreaExact。如需复现 dev3，在 MATERIAL['viscoelastic'] 中指定 `'area_model': 'erf'`。
+[三种接触面积模型和验证方法](docs/contact_area.md) · numerical.py 的 options.area_model 统一选择 original、persson_2b（默认）或 mueser。
+使用 `python examples/viscoelastic/compare_area.py` 生成独立对照表。复现 dev4 的独立干摩擦请选择 mueser。
 
 [GOOD 对照记录、面积公式与适用范围](docs/viscoelastic.md#good-2026)
 

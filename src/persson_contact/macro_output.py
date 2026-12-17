@@ -100,7 +100,8 @@ def run_macro_project(parameters,*,base_directory,save_plots=True,compute_contac
             pdf_afact=options.pdf_afact,pdf_log_step=options.pdf_log_step,
             pdf_max_relative_contact_area=options.pdf_max_relative_contact_area,
             pdf_min_relative_contact_area=options.pdf_min_relative_contact_area,
-            pdf_min_u1_m=options.pdf_min_u1_m,pdf_scale_method=options.pdf_scale_method)
+            pdf_min_u1_m=options.pdf_min_u1_m,pdf_scale_method=options.pdf_scale_method,
+            area_model=options.area_model, diffusion_gamma=options.diffusion_gamma)
         user_table=raw.get('contact_table',{})
         _keys(user_table,{'minimum_pressure_pa','maximum_pressure_pa','points'},'macro contact_table')
         settings={'minimum_pressure_pa':1e-100,'maximum_pressure_pa':2e6,'points':1201,**user_table}

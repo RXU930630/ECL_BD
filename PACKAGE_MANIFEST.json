@@ -1,15 +1,19 @@
 {
   "project": "ECL_BD",
-  "version": "0.3.0.dev4",
+  "version": "0.3.0.dev5",
   "channel": "viscoelastic-development",
-  "source_base_commit": "11589fc4a28d1ae254ea8fc08a37b20b010b945c",
+  "source_base_commit": "0b7cf791b65b10995b1c5d61aaaa535f8114dda3",
   "configuration_preset": null,
   "status": "Three-file interface. Viscoelasticity limited to uniform dry contact.",
   "scope": "Runtime source and input templates only; no historical calculation results or experimental data.",
   "files": {
     "README.md": {
-      "sha256": "4533345a3ff9f91d23c912373377862f4847827f142ea203ed06f74b55dc6805",
-      "bytes": 4910
+      "sha256": "0d96158f4a71ec053897a08f2c6c5eb7ebe0ac905ca53ff4c26223d64fd049c4",
+      "bytes": 5065
+    },
+    "docs/contact_area.md": {
+      "sha256": "93ccdae42688a418c46a9afa7352a9b8360a4403d2f3d401ea088a7decec2c5c",
+      "bytes": 3594
     },
     "docs/finite_geometry.md": {
       "sha256": "8e0786a819a4b883306def6cc8a83f334b7ce30d4856812d3a654d66952d12a0",
@@ -32,8 +36,8 @@
       "bytes": 7907
     },
     "docs/viscoelastic.md": {
-      "sha256": "ded517290086e6dad825803cc614bd742529abba2fdc9fd9c21ddb0b589342c1",
-      "bytes": 9223
+      "sha256": "b73065877310af5890dc10650e24cfb49250113ca7b3c526ac541d7d2b905cd2",
+      "bytes": 9216
     },
     "examples/contact_shear_model.py": {
       "sha256": "b74e858dad09afb56a91a781102e9489720b5df59ff2e3fd752173892cb0f5d8",
@@ -191,6 +195,10 @@
       "sha256": "c3aaac0d76dbd9dbf6813e9f16b2d1f025941e650afd41631b8649dd3eb30f09",
       "bytes": 7798
     },
+    "examples/viscoelastic/compare_area.py": {
+      "sha256": "f9a72174f47dff3399f1ae2ce3183767f0705a793a9340e758783c5cf7e91e90",
+      "bytes": 3381
+    },
     "examples/viscoelastic/compare_good.py": {
       "sha256": "4bd32f4421076e6e250f3ecfdcd6181b6bfadb4f2bea5bbf961562db3b0e7e0c",
       "bytes": 7726
@@ -216,8 +224,12 @@
       "bytes": 47
     },
     "examples/viscoelastic/verify.py": {
-      "sha256": "a3f73659b6f8d49673d26262284566a136b4830962a7ac440ea2ca2d9c4ec8b5",
-      "bytes": 8470
+      "sha256": "d3b9165ef037b88487726b34669333169bd4b1c836b7ebff216bf3fa9e16fa75",
+      "bytes": 8474
+    },
+    "examples/viscoelastic/verify_area.py": {
+      "sha256": "d72ebd46825ffb6571a0a1eee323262d4d897778c0f8832b3ea41a2991d589d6",
+      "bytes": 4545
     },
     "inputs/experiment_template.csv": {
       "sha256": "1fe8443f0f9230cd6251de0305557dedcfbdb304e44cb567bee798f4fea1911d",
@@ -252,15 +264,15 @@
       "bytes": 1485
     },
     "numerical.py": {
-      "sha256": "2f9ec7fd1dd6ec4996c39fa75a3ff0fe31481c6e3e5b3828a44540f73ae31ceb",
-      "bytes": 4308
+      "sha256": "d773dde980e9c84961a64d49eddf594ccc0303c1ab4693ec4d9dd48a6698765d",
+      "bytes": 4593
     },
     "parameters.py": {
       "sha256": "deff479140c4e02ad2d53c76c77a4dc487c8280d85f250f26b851e3ddb5b26a2",
       "bytes": 7241
     },
     "pyproject.toml": {
-      "sha256": "ec5bf4d1d67e70936de93867a25ddc3b25e8f8aa9e7b1ceb9ef1739c68bff5f1",
+      "sha256": "eda3308207c572c2be1a48120fe7222fcf822475ff69563a107ec4789ecdf32d",
       "bytes": 505
     },
     "requirements.txt": {
@@ -268,8 +280,8 @@
       "bytes": 128
     },
     "scripts/build_local_package.py": {
-      "sha256": "f58cba5e75e7cb8ce1a27c3099340760de9e1867f675e14eee0cb2d9ad1cc908",
-      "bytes": 5712
+      "sha256": "28a637b02bdb62793291e23ee6d4a08d839d0d24047de6f4c34f1f66a8dcabc7",
+      "bytes": 5735
     },
     "scripts/check_installation.py": {
       "sha256": "e3489cf896595602b4f96ef7e9659c82984b48f5147297f5653c8da805b46c39",
@@ -292,11 +304,11 @@
       "bytes": 2771
     },
     "scripts/verify_inputs.py": {
-      "sha256": "f1c7c2d3b029195266d484f0f99bcfd8146ced3c36d4dae94121b9e55d26bfdc",
-      "bytes": 3043
+      "sha256": "3c44b4cc3ca66081aa567a30cbb69351f3bc7c891a389254772628005347eb08",
+      "bytes": 4104
     },
     "src/persson_contact/__init__.py": {
-      "sha256": "1a19674c84cd50b58bc04c8cdd860fb2d6167b801c8f4f56e5f7227b7bbc9367",
+      "sha256": "38b3751ef5f4dd1334d5cf77b120107376f3cdaf15bd012040267b53f6469a8e",
       "bytes": 251
     },
     "src/persson_contact/__main__.py": {
@@ -307,6 +319,10 @@
       "sha256": "3ee081c27cad4338cc4737004ade8c5d328248f2a7bdae452e7b221177f9efb0",
       "bytes": 2072
     },
+    "src/persson_contact/area.py": {
+      "sha256": "972b03e8015e18d52d58deae015329e7399e0c27830b27755d18ea91b85bc648",
+      "bytes": 4311
+    },
     "src/persson_contact/ballistic.py": {
       "sha256": "90e4fef18e0a0ccfa4119d3a3d707601f243e518bdfd2c844122c6328d03f930",
       "bytes": 2022
@@ -316,12 +332,12 @@
       "bytes": 1323
     },
     "src/persson_contact/cli.py": {
-      "sha256": "33c59d6d818bf8952a1d07c2a3a5a1d04c797a8659636b9b5d8701c125e3b1bb",
-      "bytes": 11277
+      "sha256": "477c33c5b6e791c9136910b5aeff228b7be28966d566700eaa495e815b3644f7",
+      "bytes": 11366
     },
     "src/persson_contact/config.py": {
-      "sha256": "76c76470e068a15d67d1a9165f366cb498dbbfe427dc9f8158f56227d1e23c8b",
-      "bytes": 9011
+      "sha256": "0d8e2cb07403afba447d8f10f2285a636f9b36d499cacfdca3272f1543a2e2d4",
+      "bytes": 9288
     },
     "src/persson_contact/contact_configuration.py": {
       "sha256": "7ca2e42420d2c1915facc87afa2f8198b39e5f2f1ee0c1976e6c58893f3851ec",
@@ -336,8 +352,8 @@
       "bytes": 6468
     },
     "src/persson_contact/core.py": {
-      "sha256": "01cd0e6d4170e96b101bc696e45989361f0f9907d394a0696845894dc2fdd08c",
-      "bytes": 31076
+      "sha256": "63b484d88353507142338ba86684ce5d455fb67a7cde4a2f336090b108f0c707",
+      "bytes": 32324
     },
     "src/persson_contact/dry_contact.py": {
       "sha256": "eaeafffde4f7e9aab95438628a74d427a3865ffe18d60b99337d3b68676f010c",
@@ -376,8 +392,8 @@
       "bytes": 24865
     },
     "src/persson_contact/macro_output.py": {
-      "sha256": "94e3504d7632dc47fa69e2cfdb3004397b6cb46cc00de7454ec5e22daddf0d83",
-      "bytes": 18402
+      "sha256": "82b4b721092ef343ed6151a7f957fb45e2ddfc0dee9e536641fb2f31e4679ca2",
+      "bytes": 18486
     },
     "src/persson_contact/macroscopic.py": {
       "sha256": "45b4f6d11d2bb5c323bdf56877cbb6c38575aaec1068f8edd4c3b2e8862cf65a",
@@ -404,8 +420,8 @@
       "bytes": 11287
     },
     "src/persson_contact/mixed_output.py": {
-      "sha256": "c9ef8f9a1e889d7f7746fc539c9eff8e345f6f293dc4488631b3d0dceb67c459",
-      "bytes": 24155
+      "sha256": "9408e4c6c9b42fe8ee6f40260b9ff6ac24300a79f5fcdec31d85a3bb2826c5b4",
+      "bytes": 24211
     },
     "src/persson_contact/mixed_transport.py": {
       "sha256": "f84c672fd8a38844e980c9b02bbdd4f14f9c2aa90ae324e2a7b858ce07f9ad83",
@@ -452,32 +468,32 @@
       "bytes": 3864
     },
     "src/persson_contact/table_cache.py": {
-      "sha256": "4455d020bcf5df0fb0189b8cb5b64afc011a28f711af044f17f3093441991604",
-      "bytes": 3464
+      "sha256": "ec9d39c5eff28b13f932ae4418d927080b68f572f61818214b7ef08fd8fa74a7",
+      "bytes": 3490
     },
     "src/persson_contact/tasks.py": {
-      "sha256": "8a21fd65e887751748fc738e8841f905a2d999c6b2e6416e1bd0e1c429b2970a",
-      "bytes": 9843
+      "sha256": "c927c1cfebb2e627c29520b57f32c4f9838ae2bfbe301f5ea26c230cf942e836",
+      "bytes": 10468
     },
     "src/persson_contact/transport_table.py": {
       "sha256": "ecf404412f52ea5be53ab2809b692b6f4a05d121432e9c264baa5d3d291493d9",
       "bytes": 5927
     },
     "src/persson_contact/viscoelastic_friction.py": {
-      "sha256": "c72dc6aee123289918d96fbd80b1e9ce8bca1bc1d124926e50de9df9e0b8992f",
-      "bytes": 3752
+      "sha256": "5fa9239d9369e178a2215723638e45e754962a83fd150358645c7dbed5bd7309",
+      "bytes": 3517
     },
     "src/persson_contact/viscoelastic_material.py": {
       "sha256": "0cb9f82b8ab374cb21bda04300efe4383bbb6a3e79f494262e16784dbe3b7094",
       "bytes": 7313
     },
     "src/persson_contact/viscoelastic_output.py": {
-      "sha256": "b357394fb29b3dc8722b779d5d6e62a3f7d7a89eb594aaed6776ae76d300f4a4",
-      "bytes": 8151
+      "sha256": "ba795c95e1dc5cb0eaae69671432864e455a6466925371dea724bbe3c1ddf7ae",
+      "bytes": 8458
     },
     "src/persson_contact/workflow.py": {
-      "sha256": "0df11cc51298047eb397180705a7d8a9b85684f48f185db50180b62665b29d97",
-      "bytes": 11982
+      "sha256": "e9b44a1c8d6ac273011db6aa2f50069f814d24dcdf969552ad4812a8c5bd5a9f",
+      "bytes": 12066
     }
   }
 }

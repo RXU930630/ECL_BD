@@ -16,7 +16,8 @@ from numpy.polynomial.legendre import leggauss
 from scipy.integrate import cumulative_simpson, trapezoid
 from scipy.interpolate import PchipInterpolator
 from scipy.optimize import brentq
-from scipy.special import erf, erfinv, exp1, ndtr
+from scipy.special import erf, exp1, ndtr
+from .area import area_slope, contact_fraction, inverse_area, gap_kernel, validate
 
 
 class Spectrum(Protocol):
@@ -145,15 +146,19 @@ class PerssonModel:
     """Homogeneous elastic half-space against a rigid rough surface.
 
     ``effective_modulus_pa`` is E/(1-nu**2), or the combined effective modulus
-    for two elastic bodies. Standard Persson area is used, with no empirical
-    "exact area" fitting. gamma affects the energy/mean-gap relation only.
+    for two elastic bodies. Legacy callers default to erf with explicit energy gamma.
     """
 
     def __init__(self, psd: Spectrum, effective_modulus_pa, gamma, n_q=256,
                  pdf_afact=1.0, pdf_log_step=0.01,
                  pdf_max_relative_contact_area=0.999,
                  pdf_min_relative_contact_area=0.0001, pdf_min_u1_m=1e-12,
-                 pdf_scale_method='fortran'):
+                 pdf_scale_method='fortran', area_model='erf', diffusion_gamma=.42):
+        validate(area_model, diffusion_gamma)
+        self.area_model = area_model
+        self.diffusion_gamma = float(diffusion_gamma)
+        if area_model == 'original':
+            gamma = 1.
         self.psd = psd
         self.effective_modulus_pa = float(effective_modulus_pa)
         self.gamma = float(gamma)
@@ -220,7 +225,7 @@ class PerssonModel:
         ratio = np.zeros_like(p)
         np.divide(p, self.effective_modulus_pa * np.sqrt(np.pi * integral),
                   out=ratio, where=integral > 0)
-        result = np.where(integral > 0, erf(ratio), np.where(p > 0, 1.0, 0.0))
+        result = np.where(integral > 0, self._area(ratio), np.where(p > 0, 1.0, 0.0))
         return float(result) if result.ndim == 0 else result
 
     def pressure_for_relative_contact_area(self,relative_contact_area):
@@ -228,7 +233,7 @@ class PerssonModel:
         target=float(relative_contact_area)
         if not np.isfinite(target) or not 0<target<1:
             raise ValueError('relative_contact_area must lie strictly between zero and one')
-        return float(erfinv(target)*self.effective_modulus_pa*np.sqrt(np.pi*self._total_i3))
+        return float(inverse_area(target, self.area_model, self.diffusion_gamma)*self.effective_modulus_pa*np.sqrt(np.pi*self._total_i3))
 
     def _quadrature(self, lower):
         """Integrate in t=sqrt(log(q/lower)); cancels lower-end singularity."""
@@ -275,12 +280,31 @@ class PerssonModel:
         self._quadrature_cache[lower] = (coefficient, scale)
         return coefficient, scale
 
+    def _area(self, z):
+        return contact_fraction(z, self.area_model, self.diffusion_gamma)
+
+    def _kernel(self, z):
+        if self.area_model in ('original', 'erf'):
+            return separation_kernel(z, self.gamma)
+        return gap_kernel(z, self.area_model, self.diffusion_gamma, self.gamma)
+
+    def energy_stiffness(self, pressure_pa):
+        """Elastic U/A0 [J/m²] and -dp/d(mean gap) [Pa/m] at scalar p."""
+        p = float(self._pressures(pressure_pa))
+        weights, scale = self._quadrature(self.q0)
+        z = (p/self.effective_modulus_pa)/scale
+        a, slope = area_slope(z, self.area_model, self.diffusion_gamma)
+        s = self.gamma + (1-self.gamma)*a*a
+        energy = np.sqrt(np.pi)/2*self.effective_modulus_pa*(weights @ (scale*a*s))
+        du_dp = np.sqrt(np.pi)/2*(weights @ (slope*(3*s-2*self.gamma)))
+        return float(energy), float(p/du_dp) if du_dp > 0 else np.inf
+
     def _mean_gap_above(self, pressure_pa, lower):
         if lower >= self.q1:
             return 0.0
         coefficient, scale = self._quadrature(lower)
         argument = (pressure_pa / self.effective_modulus_pa) / scale
-        return float(coefficient @ separation_kernel(argument, self.gamma))
+        return float(coefficient @ self._kernel(argument))
 
     def mean_gap(self, pressure_pa):
         """Energy-derived mean gap [m] for strictly positive nominal pressure."""
@@ -412,9 +436,9 @@ class PerssonModel:
             i3 = np.array([self.psd.moment(3,self.q0,float(v)) for v in q])
             variance = 2*np.pi*np.array([self.psd.moment(1,float(v),self.q1) for v in q])
         z = p/(self.effective_modulus_pa*np.sqrt(np.pi*i3))
-        a = erf(z)
+        a, slope = area_slope(z, self.area_model, self.diffusion_gamma)
         ubar = np.array([self._mean_gap_above(p/ak,float(qk)) for ak,qk in zip(a,q)])
-        darea = -z*np.exp(-z*z)*self.psd.evaluate(q)*q**4/(np.sqrt(np.pi)*i3)
+        darea = -z*slope*self.psd.evaluate(q)*q**4/(2*i3)
         centers = ubar + np.gradient(ubar,t,edge_order=2)*a/darea
         # Exact telescoping probability weights, including the partial final cell.
         qedges = np.clip(np.exp(edges),self.q0,self.q1)
@@ -486,7 +510,7 @@ class PerssonModel:
                 self._pdf_geometry = geometry
             q, c, increments, i3, variance = geometry
             z = p / (self.effective_modulus_pa * np.sqrt(np.pi * i3))
-            a = erf(z)
+            a, slope = area_slope(z, self.area_model, self.diffusion_gamma)
             # Independent prefix sums from EACH lower scale retain tiny residual
             # moments; subtracting two full-band prefix sums loses them near q1.
             ubar = np.empty_like(q)
@@ -494,10 +518,10 @@ class PerssonModel:
                 local_i3 = np.cumsum(increments[k:])
                 argument = p / (a[k] * self.effective_modulus_pa * np.sqrt(np.pi * local_i3))
                 ubar[k] = np.sum(self.pdf_log_step * c[k:] * q[k:]**3
-                                 / np.sqrt(local_i3) * separation_kernel(argument, self.gamma))
+                                 / np.sqrt(local_i3) * self._kernel(argument))
             # Analytic A' enters u1; centered A differences enter PDF weights,
             # exactly as in the reference. Never divide by rounded Delta A.
-            darea = -z * np.exp(-z*z) * (c*q**4) / (np.sqrt(np.pi) * i3)
+            darea = -z * slope * (c*q**4) / (2 * i3)
             scale_area = a[1:-1]
             weights_all = (a[:-2] - a[2:]) / 2
             centers_all = np.zeros_like(scale_area)

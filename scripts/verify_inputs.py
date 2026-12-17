@@ -20,6 +20,27 @@ class Check(unittest.TestCase):
     def setUp(self):
         self.c = SimpleNamespace(**deepcopy({k:v for k,v in vars(parameters).items() if k.isupper()}))
 
+    def test_common_area_choice(self):
+        c = self.c
+        for model in ('original','persson_2b','mueser'):
+            c.NUMERICAL['options']['area_model'] = model
+            for task in ('contact','flow_factors','macro_contact','leakage','friction','strength_fit'):
+                p,_ = prepare(c,task,ROOT,'test')
+                self.assertEqual(p['options']['area_model'], model)
+                self.assertEqual(p['options']['gamma'], 1. if model=='original' else .4)
+        c.MATERIAL['model']='viscoelastic'
+        c.GEOMETRY['type']='flat'
+        c.LUBRICATION['regime']='dry'
+        c.ROUGHNESS['rough_surface']='lower'
+        c.CONDITIONS['load_type']='pressure'
+        for model in ('original','persson_2b','mueser'):
+            c.NUMERICAL['options']['area_model']=model
+            p,_=prepare(c,'friction',ROOT,'test')
+            self.assertEqual(p['viscoelastic']['area_model'],model)
+        c.NUMERICAL['options']['area_model']='typo'
+        with self.assertRaises(ValueError):
+            prepare(c,'friction',ROOT,'test')
+
     def test_grid(self):
         c = dict(velocity_model='logspace',logspace=dict(v_min_m_s=1e-8,v_max_m_s=1e2,number_of_points=201))
         np.testing.assert_allclose(np.diff(np.log10(velocities(c))),.05)

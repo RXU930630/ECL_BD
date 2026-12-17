@@ -83,7 +83,7 @@ class ViscoelasticTests(unittest.TestCase):
         z=np.array([0.,1e-8,.1,.7,1.,2.,8.])
         np.testing.assert_array_equal(contact_fraction(z,'erf'),erf(z))
         a=contact_fraction(z,'area_exact_2026')
-        np.testing.assert_array_equal(contact_fraction(z),a)
+        np.testing.assert_array_equal(contact_fraction(z,'mueser'),a)
         self.assertAlmostEqual(a[1]/erf(z[1]),np.sqrt(np.pi/2),places=12)
         self.assertEqual(a[0],0.)
         self.assertAlmostEqual(a[-1],1.)
@@ -112,7 +112,7 @@ class ViscoelasticTests(unittest.TestCase):
             del p['viscoelastic']['area_model']
             p['output_directory']='second'
             second=run_project(p,base_directory=root,run_contact=False,run_viscoelastic_friction=True,save_plots=False)
-            self.assertEqual(second['area_model'],'area_exact_2026')
+            self.assertEqual(second['area_model'],'persson_2b')
             self.assertGreater(second['cases'][0]['relative_contact_area'],r['relative_contact_area'])
             self.assertGreater(second['cases'][0]['mu_viscoelastic'],r['mu_viscoelastic'])
             self.assertEqual(second['numerical_status'],'passed')

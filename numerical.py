@@ -38,6 +38,9 @@ NUMERICAL = {
         'number_of_points': 110,       # 基础压力节点数，近似对数分布
     },
     'options': {
+        # original 原始 erf 且关闭储能/损耗修正，persson_2b 自洽扩散，mueser 原版 AreaExact
+        'area_model': 'persson_2b',     # 全部粗糙接触任务共用
+        'diffusion_gamma': 0.42,        # 仅 2B 压力扩散，独立于下方储能和材料 kappa
         'gamma': 0.4,                 # 弹性能量修正
         'pdf_afact': 1.0,             # 分布展宽修正
         'critical_relative_contact_area': 0.42,

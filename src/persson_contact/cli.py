@@ -37,7 +37,8 @@ def run_contact(problem, options, output, *, plot=False, compute_gap_pdf=True, p
                          pdf_afact=options.pdf_afact, pdf_log_step=options.pdf_log_step,
                          pdf_max_relative_contact_area=options.pdf_max_relative_contact_area,
                          pdf_min_relative_contact_area=options.pdf_min_relative_contact_area,
-                         pdf_min_u1_m=options.pdf_min_u1_m,pdf_scale_method=options.pdf_scale_method)
+                         pdf_min_u1_m=options.pdf_min_u1_m,pdf_scale_method=options.pdf_scale_method,
+            area_model=options.area_model, diffusion_gamma=options.diffusion_gamma)
     table = build_contact_table(model, problem.pressures_pa)
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
@@ -90,7 +91,7 @@ def run_contact(problem, options, output, *, plot=False, compute_gap_pdf=True, p
         'description': problem.description,
         **(provenance or {}),
         'package_version': __version__,
-        'model': 'standard_Persson_area_gamma_energy_reflected_gaussian_PDF',
+        'model': f'{options.area_model}_area_gamma_energy_reflected_gaussian_PDF',
         'scope': 'nonadhesive, linearly elastic, isotropic 2D PSD; local half-space response',
         'validation_limit': 'Fortran scale quadrature has historical regressions; conservative scale quadrature has independent numerical convergence checks. Neither is an experimental validation. PDF first moment is not constrained to the energy mean gap.',
         'probability_representation': 'Retained PDF mass + unresolved mass = (1-A/A0) + signed quadrature_mass_error. Use CDF-difference gap_bins probabilities for integration. Pointwise density CSV excludes s=0 and can under-resolve narrow peaks; sampled/trapezoid diagnostics are not probability-normalization certificates.',

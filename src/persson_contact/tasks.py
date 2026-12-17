@@ -4,7 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 import numpy as np
 
-from .viscoelastic_friction import DEFAULT_AREA_MODEL
+from .area import DEFAULT_AREA_MODEL, MODELS
 
 TASKS = ('contact', 'flow_factors', 'macro_contact', 'leakage', 'friction', 'strength_fit')
 
@@ -48,7 +48,7 @@ def visco_settings(p, m, c, base, n, pressures, speeds):
     p['material']['master_curve_file'] = (folder / 'master_curve.dat').as_posix()
     mode = choice(v['shift_model'], ('none', 'manual', 'table'), 'shift_model')
     p['viscoelastic'] = dict(n, pressures_pa=pressures, speeds_m_s=speeds,
-        area_model=v.get('area_model', DEFAULT_AREA_MODEL), temperature_c=c['temperature_c'], kappa=v['kappa'], frequency_policy=v['frequency_policy'],
+        area_model=p['options']['area_model'], diffusion_gamma=p['options']['diffusion_gamma'], temperature_c=c['temperature_c'], kappa=1. if p['options']['area_model']=='original' else v['kappa'], frequency_policy=v['frequency_policy'],
         reference_temperature_c=meta['reference_temperature_c'], modulus_type=meta['modulus_type'],
         shift_factors_file=(folder / 'shift_factors.dat').as_posix() if mode == 'table' else None,
         shift_factors=v['manual_shift'] if mode == 'manual' else None)
@@ -100,6 +100,16 @@ def prepare(cfg, task, base, output):
     p = dict(output_directory=output, psd=psd, options=n['options'],
              material=dict(model=mat, poisson_ratio=m['poisson_ratio']),
              contact_pressure=n['contact_pressure'])
+    options = dict(p['options'])
+    old = m['viscoelastic'].get('area_model') if ve else None
+    if old is not None and 'area_model' in options:
+        raise ValueError('请删除 MATERIAL 中旧的 area_model，只在 numerical.py 的 options 中选择')
+    options['area_model'] = old if old is not None else choice(
+        options.get('area_model', DEFAULT_AREA_MODEL), MODELS, 'area_model')
+    options.setdefault('diffusion_gamma', .42)
+    if options['area_model'] == 'original':
+        options['gamma'] = 1.
+    p['options'] = options
     if not ve:
         p['material'].update(m['elastic'])
     lub = cfg.LUBRICATION

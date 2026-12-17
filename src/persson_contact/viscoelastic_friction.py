@@ -2,30 +2,20 @@
 
 Reference: Persson, Rubber friction: Theory, mechanisms, and challenges,
 JCP 163, 141001 (2025), equations 17--20, DOI 10.1063/5.0293616.
-The default P(q) uses AreaExact from Rubber Friction 12.10.2026 instead of Eq. 18.
+Default: self-consistent pressure broadening, see docs/contact_area.md.
 No flash heating, nonlinear softening, adhesion force, fluid or macro rolling loss.
 """
 import numpy as np
-from scipy.special import erf
 from numpy.polynomial.legendre import leggauss
-
-
-DEFAULT_AREA_MODEL = 'area_exact_2026'
-
-
-def contact_fraction(z, model=DEFAULT_AREA_MODEL):
-    """P at z = p/(2 sqrt(G_stress)). AreaExact is the 2026 RF fit, not an identity."""
-    if model == 'erf':
-        return erf(z)
-    if model == 'area_exact_2026':
-        u = np.sqrt(np.pi / 2.) * z
-        return 1.1281 * erf(u/1.1281) + (1.-1.1281) * erf(u/.729253)**3
-    raise ValueError("area_model must be erf or area_exact_2026")
+from .area import DEFAULT_AREA_MODEL, contact_fraction, validate
 
 
 class PerssonViscoelasticFriction:
-    def __init__(self,psd,material,*,q_intervals=512,angular_points=64,kappa=.5,area_model=DEFAULT_AREA_MODEL):
-        contact_fraction(0., area_model)
+    def __init__(self,psd,material,*,q_intervals=512,angular_points=64,kappa=.5,area_model=DEFAULT_AREA_MODEL, diffusion_gamma=.42):
+        validate(area_model, diffusion_gamma)
+        self.diffusion_gamma = diffusion_gamma
+        if area_model == 'original':
+            kappa = 1.
         self.area_model = area_model
         if type(q_intervals) is not int or not 32<=q_intervals<=20000:raise ValueError('q_intervals must be 32..20000')
         if type(angular_points) is not int or not 8<=angular_points<=1024:raise ValueError('angular_points must be 8..1024')
@@ -59,9 +49,9 @@ class PerssonViscoelasticFriction:
         p=float(pressure_pa);tau=float(shear_strength_pa)
         if not np.isfinite(p) or p<=0 or not np.isfinite(tau) or tau<0:raise ValueError('pressure>0 and shear strength>=0 required')
         Gmid,Gend,loss=self._integrals(speed_m_s)
-        area=contact_fraction(p/(2*np.sqrt(Gmid)), self.area_model);correction=self.kappa+(1-self.kappa)*area**2
+        area=contact_fraction(p/(2*np.sqrt(Gmid)), self.area_model, self.diffusion_gamma);correction=self.kappa+(1-self.kappa)*area**2
         mu=float(np.sum(self.weights*area*correction*loss)/(2*p))
-        a=float(contact_fraction(p/(2*np.sqrt(Gend)), self.area_model))
+        a=float(contact_fraction(p/(2*np.sqrt(Gend)), self.area_model, self.diffusion_gamma))
         adhesive=tau*a/p
         return {'pressure_pa':p,'speed_m_s':float(speed_m_s),'relative_contact_area':a,
             'mu_viscoelastic':mu,'mu_adhesive':adhesive,'mu_fluid':0.,'mu_total':mu+adhesive}

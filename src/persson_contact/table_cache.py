@@ -20,7 +20,7 @@ def method_fingerprint():
     for path in sorted(root.glob('*.py')):
         digest.update(path.name.encode()); digest.update(path.read_bytes())
     return {'source_sha256': digest.hexdigest(), 'numpy': np.__version__, 'scipy': scipy.__version__,
-            'cache_format': 1}
+            'cache_format': 2, 'area_theory_version': 1}
 
 
 class TableCache:

@@ -19,7 +19,7 @@ def package_files(root):
     names=['main.py','numerical.py','scripts/materials.py','scripts/verify_inputs.py',
         'inputs/materials/DemoSLS/material.json','inputs/materials/DemoSLS/master_curve.dat',
         'inputs/materials/DemoSLS/shift_factors.dat','inputs/materials/README.md','parameters.py','pyproject.toml','requirements.txt',
-        'docs/local_run.md','docs/viscoelastic.md','docs/shear_strength_fit.md','docs/finite_geometry.md','docs/mixed_numerical_checks.md','docs/output_format.md',
+        'docs/contact_area.md','docs/local_run.md','docs/viscoelastic.md','docs/shear_strength_fit.md','docs/finite_geometry.md','docs/mixed_numerical_checks.md','docs/output_format.md',
         'inputs/experiment_template.xlsx','inputs/experiment_template.csv','scripts/create_experiment_workbook.py',
         'examples/data/roughness_psd.dat','examples/data/seal_pressure_profile.csv',
         'examples/local_interface.py','examples/contact_shear_model.py','examples/dry_contact.json',

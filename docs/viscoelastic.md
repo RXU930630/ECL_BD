@@ -41,7 +41,7 @@ LUBRICATION.regime=dry 和 CONDITIONS.load_type=pressure。输入速度大小，
 ## 理论与摩擦分解
 
 采用Persson等温、稳态、各向同性单侧刚性粗糙面对光滑黏弹半空间的公式：
-https://doi.org/10.1063/5.0293616 的式17--20，其中式18的面积关系可选，默认用下文的 AreaExact。
+https://doi.org/10.1063/5.0293616 的式17--20，其中式18的面积关系可选，默认用 [2B 自洽压力扩散](contact_area.md)。
 
 G(q)=1/8 integral[q0,q] dq q³ C(q) integral[0,2pi] dphi
  |E(q v cos(phi))/((1-nu²)p)|²。令 z=1/(2sqrt(G))，经典模型取 P(q)=erf(z)。
@@ -85,15 +85,14 @@ mu_adhesive=tau*P(q1)/p，代表真实接触面积上的界面剪切，不是法
 - `iold=0` 对应 Persson 经典解。见 [2001 年理论论文](https://doi.org/10.1063/1.1388626)、[2006 年综述式 (20)](https://arxiv.org/pdf/cond-mat/0603807) 和 [2025 年综述式 (18)](https://arxiv.org/pdf/2507.18782)。
 - 同一压缩包内 `iold.AI.RubberFriction.14.09.2026.f90` 第 17990 行将 `iold=1` 指向 [Dapp、Prodanov 和 Müser (2014)](https://doi.org/10.1088/0953-8984/26/35/355002) 的式 (15)。该研究拟合粗糙弹性接触模拟数据。[公开预印本](https://arxiv.org/pdf/1406.6151) 式 (15)–(16) 使用切换函数和系数 1.075、1.025。下方组合式的直接来源是 Fortran 的 AreaExact，具体系数的独立发表出处尚未确认。2026 表示代码版本。
 
-从 dev4 起，独立黏弹干摩擦默认使用 `area_exact_2026`。如需复现 dev3 的默认结果，在 parameters.py 的 MATERIAL['viscoelastic'] 内填写
-`'area_model': 'erf',`。与 GOOD 对照另设 kappa=0.6。
+dev4 默认使用 AreaExact。dev5 起在 numerical.py 的 options 中选择 `'area_model': 'mueser'` 可复现该面积公式。与 GOOD 对照另设 kappa=0.6。
 取 z=p/(2√G_stress)、u=z√(π/2)。新选项为
 
     P = 1.1281 erf(u/1.1281) + (1−1.1281) erf(u/0.729253)³
 
 每个波数的 P 均参与 P S(P) 权重，末端面积决定界面剪切贡献。
 小 z 时 P/erf(z) 趋于 √(π/2)，大 z 时两者趋于 1。
-仅改最后的面积或拟合强度无法同步修正黏弹损耗。旧弹性、混合、拟合均保持原定义。
+仅改最后的面积或拟合强度无法同步修正黏弹损耗。dev5 的统一选择也用于弹性、混合润滑和重新模拟的拟合。
 
 ### 复现步骤
 

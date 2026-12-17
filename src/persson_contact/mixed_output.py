@@ -70,7 +70,8 @@ def make_contact_database(parameters,base,macro,solver,hertz,elastic,opts):
         pdf_afact=opts.pdf_afact,pdf_log_step=opts.pdf_log_step,
         pdf_max_relative_contact_area=opts.pdf_max_relative_contact_area,
         pdf_min_relative_contact_area=opts.pdf_min_relative_contact_area,
-        pdf_min_u1_m=opts.pdf_min_u1_m,pdf_scale_method=opts.pdf_scale_method)
+        pdf_min_u1_m=opts.pdf_min_u1_m,pdf_scale_method=opts.pdf_scale_method,
+        area_model=opts.area_model, diffusion_gamma=opts.diffusion_gamma)
     settings={'minimum_pressure_pa':1e-100,'maximum_pressure_pa':2e6,'points':1201,**macro.get('contact_table',{})}
     _keys(settings,{'minimum_pressure_pa','maximum_pressure_pa','points'},'macro contact_table')
     low=positive(settings['minimum_pressure_pa'],'minimum_pressure_pa');high=positive(settings['maximum_pressure_pa'],'maximum_pressure_pa');n=settings['points']
@@ -84,7 +85,7 @@ def make_contact_database(parameters,base,macro,solver,hertz,elastic,opts):
     sha=hashlib.sha256(path.read_bytes()).hexdigest()
     conditions={'psd_sha256':sha,'scale_c':psd_raw.get('scale_c',1.),
         'material':parameters.get('material',{}),'q0_m_inv':psd.q0,'q1_m_inv':psd.q1,
-        'height_rms_m':psd.hrms,'effective_modulus_pa':hertz.effective_modulus_pa,'options':parameters.get('options',{})}
+        'height_rms_m':psd.hrms,'effective_modulus_pa':hertz.effective_modulus_pa,'options':vars(opts)}
     cache=TableCache(base,conditions)
     cache.description={'psd_filename':path.name,'units':'SI; pressure Pa, gap m, geometric conductivity m^3'}
     model._table_cache=cache
