@@ -26,7 +26,9 @@ def prepare_mixed(parameters,base):
     raw=parameters.get('mixed_friction',{})
     _keys(raw,{'lower_wall_velocities_m_s','rough_surface','inlet_pressure_pa','outlet_pressure_pa',
         'cavitation_model','cavitation_friction','transport_points','relative_tolerance','max_iterations',
-        'numerical_checks'},'mixed_friction')
+        'numerical_checks','velocity_sweep'},'mixed_friction')
+    if raw.get('velocity_sweep','input') not in ('input','ascending','descending','auto','both'):
+        raise ValueError('mixed_friction.velocity_sweep: input / ascending / descending / auto / both')
     from .mixed_checks import check_settings
     check_settings(raw.get('numerical_checks',{}))
     if raw.get('cavitation_model','mass_conserving')!='mass_conserving':
@@ -117,8 +119,19 @@ def run_mixed_project(parameters,*,base_directory,save_plots=True):
         _cache=cache,_defer_edge=settings['enabled'])
     out=Path(parameters['output_directory'])
     if not out.is_absolute():out=Path(base_directory).resolve()/out
+    def run_probe(*args,**kwargs):
+        result=_run_mixed_project(*args,**kwargs)
+        if result['velocity_sweep']['status'] in ('different','incomplete'):
+            raise ValueError('核查工况双向扫描不一致或未完成，请查看核查目录 mixed_diagnostics.json')
+        return result
+
     summary['numerical_validation']=run_checks(parameters,base_directory,summary,cache,settings,
-        _run_mixed_project,out)
+        run_probe,out)
+    if summary['velocity_sweep']['status'] in ('different','incomplete'):
+        report=summary['numerical_validation']
+        report.update(status='needs_attention',velocity_sweep=summary['velocity_sweep'])
+        (out/'mixed_numerical_checks.json').write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
+        print('提示：速度扫描结果不一致或仅一个方向完成，数值核查状态 needs_attention。')
     summary['outputs']+=['mixed_results.xlsx','mixed_numerical_checks.json']
     if summary['numerical_validation']['comparisons']:
         summary['outputs'].append('mixed_numerical_checks.csv')
@@ -145,95 +158,218 @@ def _run_mixed_project(parameters,*,base_directory,save_plots=True,_cache=None,_
             percolation_relative_contact_area=opts.critical_relative_contact_area,rough_surface=rough,
             minimum_shear_gap_m=parameters['fluid_friction']['minimum_shear_gap_m'])
     if _cache is not None:_cache.update(database=(model,table,psd_sha),transport=transport)
-    cases=[];profiles=[];solutions=[];boundaries=[]
+    from time import perf_counter
+    from .mixed_checks import check_settings,compare_cases
+    mode=raw.get('velocity_sweep','input')
+    ordered=speeds if mode=='input' else sorted(speeds,key=abs)
     dx=elastic.dx_m
-    for index,speed in enumerate(speeds):
-        continuation=[]
-        if speed==0 and pin==0 and pout==0:
-            # Exact dry limit; no artificial tiny speed or transport floor.
-            v=MixedSolution(dry.mean_gap_m,dry.pressure_pa,np.zeros_like(dry.pressure_pa),
-                np.ones_like(dry.pressure_pa),dry.displacement_m,dry.rigid_offset_m,
-                np.zeros(len(dry.pressure_pa)+1),0,dry.equilibrium_relative_residual,
-                dry.equilibrium_relative_residual,dry.load_relative_error,0.)
+
+    def scan(indices,cases,profiles,solutions,boundaries):
+        for index in indices:
+            speed=ordered[index]
+            continuation=[]
+            if speed==0 and pin==0 and pout==0:
+                # Exact dry limit; no artificial tiny speed or transport floor.
+                v=MixedSolution(dry.mean_gap_m,dry.pressure_pa,np.zeros_like(dry.pressure_pa),
+                    np.ones_like(dry.pressure_pa),dry.displacement_m,dry.rigid_offset_m,
+                    np.zeros(len(dry.pressure_pa)+1),0,dry.equilibrium_relative_residual,
+                    dry.equilibrium_relative_residual,dry.load_relative_error,0.)
+            else:
+                # Reuse a converged neighbouring speed, preserving the requested
+                # equations; continuation interpolates from that state's drive.
+                neighbours=[i for i,c in enumerate(cases) if c['lower_wall_velocity_m_s']*speed>0]
+                previous=min(neighbours,key=lambda i:abs(cases[i]['lower_wall_velocity_m_s']-speed)) if neighbours else None
+                start=dry if previous is None else solutions[previous]
+                if previous is None and np.any(transport.mobility(start.mean_gap_m)[0]<=0):
+                    from dataclasses import replace
+                    from .mixed import solve_mixed
+                    trial=hertz
+                    for _ in range(12):
+                        trial=replace(trial,line_load_n_m=trial.line_load_n_m/2)
+                        seed=solve_rough_contact(elastic,trial,law,tolerance=solver['relative_tolerance'],max_iterations=solver['max_iterations'])
+                        if min(seed.mean_gap_m)>1.5*transport.hc and np.all(transport.mobility(seed.mean_gap_m)[0]>0):
+                            break
+                    else:raise ValueError("No connected dry seed")
+                    print(f"干接触初值阻断，起始线载荷 {trial.line_load_n_m:g} N/m，目标 {hertz.line_load_n_m:g} N/m",flush=True)
+                    def load_at(seed_speed):
+                        # Always restart from the connected dry seed on the same grid.
+                        start,steps=solve_mixed_continuation(elastic,trial,law,transport.at_velocity,seed_speed,seed,
+                            inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit)
+                        w=trial.line_load_n_m
+                        step=w*.2
+                        while w<hertz.line_load_n_m:
+                            target=min(w+step,hertz.line_load_n_m)
+                            try:
+                                start=solve_mixed(elastic,replace(hertz,line_load_n_m=target),law,transport.at_velocity(seed_speed),start,
+                                    inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit)
+                            except ValueError:
+                                step*=.5
+                                if step<1e-5*hertz.line_load_n_m:raise
+                                continue
+                            w=target
+                            steps.append(dict(line_load_n_m=w,iterations=start.iterations))
+                            print(f'加载延续 W={w:g} N/m, v={seed_speed:g} m/s',flush=True)
+                            step*=1.5
+                        v,continuation=start,steps
+                        while abs(seed_speed)>abs(speed):
+                            next_speed=np.copysign(max(abs(speed),abs(seed_speed)*0.5),speed)
+                            v,extra=solve_mixed_continuation(elastic,hertz,law,transport.at_velocity,next_speed,v,inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit,initial_velocity_m_s=seed_speed,initial_inlet_pressure_pa=pin,initial_outlet_pressure_pa=pout)
+                            continuation.extend(extra)
+                            seed_speed=next_speed
+                        return v,continuation
+
+                    initial_speed=np.copysign(max(abs(speed),1e-5),speed) if speed else speed
+                    try:
+                        v,continuation=load_at(initial_speed)
+                    except ValueError as exc:
+                        if initial_speed==speed or not any(msg in str(exc) for msg in
+                                ('Newton','line search','did not converge','connected positive mobility')):
+                            raise
+                        print(f'延续失败 ({exc})，从干接触初值按目标速度 {speed:g} m/s 重新加载',flush=True)
+                        v,continuation=load_at(speed)
+                else:
+                    v,continuation=solve_mixed_continuation(elastic,hertz,law,transport.at_velocity,speed,start,
+                        inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit,
+                        initial_velocity_m_s=0. if previous is None else cases[previous]['lower_wall_velocity_m_s'],
+                        initial_inlet_pressure_pa=0. if previous is None else pin,
+                        initial_outlet_pressure_pa=0. if previous is None else pout)
+            total=v.contact_pressure_pa+v.fluid_pressure_pa
+            edge=float(max(total[0],total[-1])/max(total))
+            # Positive imposed edge pressure need not decay to zero; check only zero-reservoir cases.
+            if not _defer_edge and not getattr(hertz,'physical_boundaries',False) and pin==pout==0 and edge>solver['edge_pressure_ratio_tolerance']:
+                raise ValueError('Mixed pressure remains significant at edges; enlarge macro domain')
+            a=model.area(v.contact_pressure_pa)
+            solid=evaluate_contact_friction(elastic.edges_m,a,v.contact_pressure_pa,v.mean_gap_m,-speed,
+                friction.law,temperature_k=friction.temperature_k,transverse_width_m=friction.transverse_width_m)
+            ff=transport.factors(v.mean_gap_m)
+            pf=v.fluid_pressure_pa
+            gradients=np.r_[(pf[0]-pin)/(dx/2),np.diff(pf)/dx,(pout-pf[-1])/(dx/2)]
+            grad=(gradients[:-1]+gradients[1:])/2
+            tr=wall_tractions(v.mean_gap_m,ff,interface.viscosity_pa_s,grad,speed,0.,
+                rough_surface=rough,saturation=v.saturation)
+            lower_fluid=float(np.sum(tr['lower_total_pa'])*dx)
+            upper_fluid=float(np.sum(tr['upper_total_pa'])*dx)
+            lower_solid=solid.summary['lower_friction_force_per_width_n_m']
+            upper_solid=solid.summary['upper_friction_force_per_width_n_m']
+            slope=np.gradient(v.mean_gap_m,elastic.x_m,edge_order=2)
+            upper_macro_pressure=float(-np.sum(pf*slope)*dx)
+            wf=float(np.sum(pf)*dx);wc=float(np.sum(v.contact_pressure_pa)*dx)
+            q=float(np.mean(v.face_flux_m2_s))
+            signed_lower=lower_solid+lower_fluid
+            width=friction.transverse_width_m
+            case={'case_index':index,'lower_wall_velocity_m_s':speed,'upper_wall_velocity_m_s':0.,
+                'relative_velocity_m_s':-speed,'contact_line_load_n_m':wc,'fluid_line_load_n_m':wf,
+                'fluid_load_fraction':wf/hertz.line_load_n_m,
+                'real_contact_area_per_width_m':float(np.sum(a)*dx),
+                'minimum_mean_gap_m':float(min(v.mean_gap_m)),'maximum_fluid_pressure_pa':float(max(pf)),
+                'minimum_saturation':float(min(v.saturation)),'cavitated_cells':int(np.sum(v.saturation<1-1e-10)),
+                'flux_per_width_m2_s':q,'flow_rate_m3_s':None if width is None else q*width,
+                'lower_solid_force_n_m':lower_solid,'lower_fluid_force_n_m':lower_fluid,
+                'lower_fluid_sliding_force_n_m':float(np.sum(tr['lower_sliding_pa'])*dx),
+                'lower_fluid_pressure_flow_force_n_m':float(np.sum(tr['lower_pressure_flow_pa'])*dx),
+                'lower_total_force_n_m':signed_lower,
+                'lower_total_force_n':None if width is None else signed_lower*width,
+                'lower_resisting_friction_coefficient':None if speed==0 else -np.sign(speed)*signed_lower/hertz.line_load_n_m,
+                'lower_resisting_solid_coefficient':None if speed==0 else float(-np.sign(speed)*lower_solid/hertz.line_load_n_m),
+                'lower_resisting_fluid_coefficient':None if speed==0 else float(-np.sign(speed)*lower_fluid/hertz.line_load_n_m),
+                'lower_resisting_fluid_sliding_coefficient':None if speed==0 else float(-np.sign(speed)*np.sum(tr['lower_sliding_pa'])*dx/hertz.line_load_n_m),
+                'lower_resisting_fluid_pressure_coefficient':None if speed==0 else float(-np.sign(speed)*np.sum(tr['lower_pressure_flow_pa'])*dx/hertz.line_load_n_m),
+                'upper_solid_force_n_m':upper_solid,'upper_fluid_wall_force_n_m':upper_fluid,
+                'upper_macroscopic_fluid_pressure_force_n_m':upper_macro_pressure,
+                'load_relative_error':v.load_relative_error,'geometry_relative_residual':v.geometry_relative_residual,
+                'mass_relative_residual':v.mass_relative_residual,'solver_residual':v.residual,
+                'complementarity_max_pa':float(np.max(pf*(1-v.saturation))),
+                'edge_pressure_ratio':edge,'iterations':v.iterations,'continuation_states':len(continuation),
+                'profile_file':f'mixed_profile_{index:03d}.csv'}
+            cases.append(case);solutions.append(v)
+            for side,x,pressure,flux in [('small_x',elastic.edges_m[0],pin,v.face_flux_m2_s[0]),
+                                        ('large_x',elastic.edges_m[-1],pout,v.face_flux_m2_s[-1])]:
+                boundaries.append({'case_index':index,'side':side,'x_m':x,
+                    'reservoir_pressure_pa':pressure,'face_flux_m2_s':flux})
+            rows=[]
+            for i,x in enumerate(elastic.x_m):
+                rows.append({'x_m':x,'cell_left_m':elastic.edges_m[i],'cell_right_m':elastic.edges_m[i+1],
+                    'initial_upper_surface_m':hertz.profile(elastic.x_m)[i],
+                    'rigid_positioned_upper_surface_m':hertz.profile(elastic.x_m)[i]+v.rigid_offset_m,
+                    'relative_elastic_displacement_m':v.displacement_m[i],
+                    'deformed_upper_surface_m':v.mean_gap_m[i],'lower_surface_m':0.,
+                    'mean_gap_m':v.mean_gap_m[i],'contact_pressure_pa':v.contact_pressure_pa[i],
+                    'fluid_pressure_pa':pf[i],'relative_contact_area':a[i],'liquid_saturation':v.saturation[i],
+                    'left_face_flux_m2_s':v.face_flux_m2_s[i],'right_face_flux_m2_s':v.face_flux_m2_s[i+1],
+                    'phi_f':ff.phi_f[i],'phi_fs':ff.phi_fs[i],'phi_fp':ff.phi_fp[i],
+                    'lower_solid_traction_pa':solid.profile['lower_contact_traction_pa'][i],
+                    **{k:values[i] for k,values in tr.items()}})
+            profiles.append(rows)
+            print(f'混合润滑 V_plane={speed:g} m/s：流体承载 {wf/hertz.line_load_n_m:.3%}，最小间隙 {min(v.mean_gap_m):.5g} m，空化单元 {case["cavitated_cells"]}',flush=True)
+
+    # Share immutable tables and the dry solution only. Each pass has its own seeds.
+    attempts={}
+    runs={}
+    primary=None
+    for direction in (('ascending','descending') if mode in ('both','auto') else (mode,)):
+        indices=list(range(len(ordered)))
+        if direction=='descending':
+            indices.reverse()
+        cases,profiles,solutions,boundaries=runs[direction]=([],[],[],[])
+        record=attempts[direction]={'status':'complete'}
+        print(f'速度扫描 {direction}，起点 {ordered[indices[0]]:g} m/s',flush=True)
+        started=perf_counter()
+        try:
+            scan(indices,cases,profiles,solutions,boundaries)
+        except ValueError as exc:
+            if mode not in ('both','auto') or not any(token in str(exc) for token in
+                    ('Newton','line search','did not converge','connected positive mobility','continuation')):
+                raise
+            failed=ordered[indices[len(profiles)]]
+            record.update(status='failed',failed_speed_m_s=failed,error=str(exc))
+            print(f'{direction} 在 {failed:g} m/s 失败，{exc}',flush=True)
         else:
-            # Reuse a converged neighbouring speed, preserving the requested
-            # equations; continuation interpolates from that state's drive.
-            neighbours=[i for i,c in enumerate(cases) if c['lower_wall_velocity_m_s']*speed>0]
-            previous=min(neighbours,key=lambda i:abs(cases[i]['lower_wall_velocity_m_s']-speed)) if neighbours else None
-            start=dry if previous is None else solutions[previous]
-            v,continuation=solve_mixed_continuation(elastic,hertz,law,transport.at_velocity,speed,start,
-                inlet_pressure_pa=pin,outlet_pressure_pa=pout,tolerance=tol,max_iterations=limit,
-                initial_velocity_m_s=0. if previous is None else cases[previous]['lower_wall_velocity_m_s'],
-                initial_inlet_pressure_pa=0. if previous is None else pin,
-                initial_outlet_pressure_pa=0. if previous is None else pout)
-        total=v.contact_pressure_pa+v.fluid_pressure_pa
-        edge=float(max(total[0],total[-1])/max(total))
-        # Positive imposed edge pressure need not decay to zero; check only zero-reservoir cases.
-        if not _defer_edge and not getattr(hertz,'physical_boundaries',False) and pin==pout==0 and edge>solver['edge_pressure_ratio_tolerance']:
-            raise ValueError('Mixed pressure remains significant at edges; enlarge macro domain')
-        a=model.area(v.contact_pressure_pa)
-        solid=evaluate_contact_friction(elastic.edges_m,a,v.contact_pressure_pa,v.mean_gap_m,-speed,
-            friction.law,temperature_k=friction.temperature_k,transverse_width_m=friction.transverse_width_m)
-        ff=transport.factors(v.mean_gap_m)
-        pf=v.fluid_pressure_pa
-        gradients=np.r_[(pf[0]-pin)/(dx/2),np.diff(pf)/dx,(pout-pf[-1])/(dx/2)]
-        grad=(gradients[:-1]+gradients[1:])/2
-        tr=wall_tractions(v.mean_gap_m,ff,interface.viscosity_pa_s,grad,speed,0.,
-            rough_surface=rough,saturation=v.saturation)
-        lower_fluid=float(np.sum(tr['lower_total_pa'])*dx)
-        upper_fluid=float(np.sum(tr['upper_total_pa'])*dx)
-        lower_solid=solid.summary['lower_friction_force_per_width_n_m']
-        upper_solid=solid.summary['upper_friction_force_per_width_n_m']
-        slope=np.gradient(v.mean_gap_m,elastic.x_m,edge_order=2)
-        upper_macro_pressure=float(-np.sum(pf*slope)*dx)
-        wf=float(np.sum(pf)*dx);wc=float(np.sum(v.contact_pressure_pa)*dx)
-        q=float(np.mean(v.face_flux_m2_s))
-        signed_lower=lower_solid+lower_fluid
-        width=friction.transverse_width_m
-        case={'case_index':index,'lower_wall_velocity_m_s':speed,'upper_wall_velocity_m_s':0.,
-            'relative_velocity_m_s':-speed,'contact_line_load_n_m':wc,'fluid_line_load_n_m':wf,
-            'fluid_load_fraction':wf/hertz.line_load_n_m,
-            'real_contact_area_per_width_m':float(np.sum(a)*dx),
-            'minimum_mean_gap_m':float(min(v.mean_gap_m)),'maximum_fluid_pressure_pa':float(max(pf)),
-            'minimum_saturation':float(min(v.saturation)),'cavitated_cells':int(np.sum(v.saturation<1-1e-10)),
-            'flux_per_width_m2_s':q,'flow_rate_m3_s':None if width is None else q*width,
-            'lower_solid_force_n_m':lower_solid,'lower_fluid_force_n_m':lower_fluid,
-            'lower_fluid_sliding_force_n_m':float(np.sum(tr['lower_sliding_pa'])*dx),
-            'lower_fluid_pressure_flow_force_n_m':float(np.sum(tr['lower_pressure_flow_pa'])*dx),
-            'lower_total_force_n_m':signed_lower,
-            'lower_total_force_n':None if width is None else signed_lower*width,
-            'lower_resisting_friction_coefficient':None if speed==0 else -np.sign(speed)*signed_lower/hertz.line_load_n_m,
-            'lower_resisting_solid_coefficient':None if speed==0 else float(-np.sign(speed)*lower_solid/hertz.line_load_n_m),
-            'lower_resisting_fluid_coefficient':None if speed==0 else float(-np.sign(speed)*lower_fluid/hertz.line_load_n_m),
-            'lower_resisting_fluid_sliding_coefficient':None if speed==0 else float(-np.sign(speed)*np.sum(tr['lower_sliding_pa'])*dx/hertz.line_load_n_m),
-            'lower_resisting_fluid_pressure_coefficient':None if speed==0 else float(-np.sign(speed)*np.sum(tr['lower_pressure_flow_pa'])*dx/hertz.line_load_n_m),
-            'upper_solid_force_n_m':upper_solid,'upper_fluid_wall_force_n_m':upper_fluid,
-            'upper_macroscopic_fluid_pressure_force_n_m':upper_macro_pressure,
-            'load_relative_error':v.load_relative_error,'geometry_relative_residual':v.geometry_relative_residual,
-            'mass_relative_residual':v.mass_relative_residual,'solver_residual':v.residual,
-            'complementarity_max_pa':float(np.max(pf*(1-v.saturation))),
-            'edge_pressure_ratio':edge,'iterations':v.iterations,'continuation_states':len(continuation),
-            'profile_file':f'mixed_profile_{index:03d}.csv'}
-        cases.append(case);solutions.append(v)
-        for side,x,pressure,flux in [('small_x',elastic.edges_m[0],pin,v.face_flux_m2_s[0]),
-                                    ('large_x',elastic.edges_m[-1],pout,v.face_flux_m2_s[-1])]:
-            boundaries.append({'case_index':index,'side':side,'x_m':x,
-                'reservoir_pressure_pa':pressure,'face_flux_m2_s':flux})
-        rows=[]
-        for i,x in enumerate(elastic.x_m):
-            rows.append({'x_m':x,'cell_left_m':elastic.edges_m[i],'cell_right_m':elastic.edges_m[i+1],
-                'initial_upper_surface_m':hertz.profile(elastic.x_m)[i],
-                'rigid_positioned_upper_surface_m':hertz.profile(elastic.x_m)[i]+v.rigid_offset_m,
-                'relative_elastic_displacement_m':v.displacement_m[i],
-                'deformed_upper_surface_m':v.mean_gap_m[i],'lower_surface_m':0.,
-                'mean_gap_m':v.mean_gap_m[i],'contact_pressure_pa':v.contact_pressure_pa[i],
-                'fluid_pressure_pa':pf[i],'relative_contact_area':a[i],'liquid_saturation':v.saturation[i],
-                'left_face_flux_m2_s':v.face_flux_m2_s[i],'right_face_flux_m2_s':v.face_flux_m2_s[i+1],
-                'phi_f':ff.phi_f[i],'phi_fs':ff.phi_fs[i],'phi_fp':ff.phi_fp[i],
-                'lower_solid_traction_pa':solid.profile['lower_contact_traction_pa'][i],
-                **{k:values[i] for k,values in tr.items()}})
-        profiles.append(rows)
-        print(f'混合润滑 V_plane={speed:g} m/s：流体承载 {wf/hertz.line_load_n_m:.3%}，最小间隙 {min(v.mean_gap_m):.5g} m，空化单元 {case["cavitated_cells"]}',flush=True)
+            if primary is None:
+                primary=direction
+        record.update(completed_points=len(profiles),elapsed_s=perf_counter()-started,
+                      final_iterations_sum=sum(int(c['iterations']) for c in cases))
+        print(f"{direction} 完成 {len(profiles)}/{len(indices)} 点，用时 {record['elapsed_s']:.2f} s",flush=True)
+        if primary and mode=='auto':
+            break
+    if primary is None:
+        raise ValueError('双向速度扫描均失败 '+json.dumps(attempts,ensure_ascii=False))
+
+    comparisons=[]
+    if len(runs)==2:
+        settings=check_settings(raw.get('numerical_checks',{}))
+        def indexed(run):
+            return {c['case_index']:(c,v) for c,v in zip(run[0],run[2])}
+        up,down=indexed(runs['ascending']),indexed(runs['descending'])
+        for i in sorted(up.keys() & down.keys()):
+            ca,va=up[i]
+            cb,vb=down[i]
+            rows=compare_cases([ca],[cb],settings,hertz.line_load_n_m)
+            for field in ('fluid_pressure_pa','contact_pressure_pa'):
+                x,y=getattr(va,field),getattr(vb,field)
+                k=int(np.argmax(np.abs(x-y)))
+                diff=float(abs(x[k]-y[k]))
+                scale=float(max(np.max(np.abs(x)),np.max(np.abs(y))))
+                limit=1e-6+settings['relative_tolerance']*scale
+                rows.append(dict(lower_wall_velocity_m_s=ordered[i],quantity=field+'_max_abs_diff',
+                    baseline_value=float(x[k]),check_value=float(y[k]),absolute_difference=diff,
+                    relative_difference=diff/scale if scale else None,allowed_difference=limit,
+                    within_tolerance=diff<=limit))
+            for row in rows:
+                row['ascending']=row.pop('baseline_value')
+                row['descending']=row.pop('check_value')
+                row.update(case_index=i,ascending_iterations=ca['iterations'],descending_iterations=cb['iterations'])
+            comparisons.extend(rows)
+    cases,profiles,solutions,boundaries=runs[primary]
+    permutation=sorted(range(len(cases)),key=lambda i:cases[i]['case_index'])
+    cases,profiles,solutions=([items[i] for i in permutation] for items in (cases,profiles,solutions))
+    boundaries.sort(key=lambda row:row['case_index'])
+    status='single_direction'
+    if len(runs)==2:
+        status=('incomplete' if any(r['status']=='failed' for r in attempts.values()) else
+                'consistent' if all(row['within_tolerance'] for row in comparisons) else 'different')
+        print(f'双向比较 {status}，主结果采用 {primary}',flush=True)
+    sweep=dict(mode=mode,selected=primary,attempts=attempts,status=status,
+               differences_outside_tolerance=sum(not r['within_tolerance'] for r in comparisons))
     outputs=['mixed_cases.csv','mixed_boundaries.csv','mixed_transport_table.csv','mixed_contact_table.csv','mixed_diagnostics.json',*[c['profile_file'] for c in cases]]
     from . import __version__
     summary={'workflow_status':'complete','program_version':__version__,
@@ -264,6 +400,10 @@ def _run_mixed_project(parameters,*,base_directory,save_plots=True,_cache=None,_
             'Only mean deformed geometry is reconstructed, not individual roughness phases.'],
         'cases':cases,'parameters_snapshot':parameters,'outputs':outputs}
     out.mkdir(parents=True,exist_ok=True)
+    summary['velocity_sweep']=sweep
+    if comparisons:
+        _csv(out/'mixed_velocity_sweep.csv',comparisons)
+        outputs.append('mixed_velocity_sweep.csv')
     _csv(out/'mixed_cases.csv',cases);_csv(out/'mixed_boundaries.csv',boundaries);_csv(out/'mixed_transport_table.csv',transport.rows)
     _csv(out/'mixed_contact_table.csv',[{'pressure_pa':p,'mean_gap_m':h,'relative_contact_area':a}
         for p,h,a in zip(table.pressures_pa,table.mean_gaps_m,table.contact_fractions)])

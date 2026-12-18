@@ -1,4 +1,4 @@
-# ECL_BD · 0.3.0.dev6
+# ECL_BD · 0.3.0.dev7
 
 在项目根目录运行，建议 Python 3.12，最低 3.11。
 
@@ -7,6 +7,8 @@ python -m pip install -r requirements.txt
 python scripts/check_installation.py
 python main.py
 ```
+开发版 12G/12H 增加了[弹性混合润滑敏感性研究](examples/mixed_sensitivity/README.md)，普通计算入口保持不变。
+
 
 默认运行合成谱的弹性混合摩擦对照。这个基准对远场截断敏感，数值核查会提示
 needs_attention。它用于核对程序版本，不能用作实验标定。重跑前请指定空目录。

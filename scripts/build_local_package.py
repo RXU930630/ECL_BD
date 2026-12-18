@@ -31,6 +31,7 @@ def package_files(root):
                   (root/'examples/mixed_comparison/fortran_inputs').iterdir() if p.is_file())
     names+=sorted(str(p.relative_to(root)).replace('\\','/') for p in (root/'src/persson_contact').rglob('*.py') if '__pycache__' not in p.parts)
     names+=sorted(p.relative_to(root).as_posix() for p in (root/'examples/viscoelastic').glob('*') if p.is_file())
+    names+=['examples/mixed_sensitivity/check.py','examples/mixed_sensitivity/README.md','examples/mixed_sensitivity/verify.py']
     files={name:(root/name).read_bytes() for name in names}
     readme=root/'README_LOCAL.md'
     files['README.md']=(readme if readme.exists() else root/'README.md').read_bytes()

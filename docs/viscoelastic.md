@@ -159,3 +159,95 @@ dev4 默认使用 AreaExact。dev5 起在 numerical.py 的 options 中选择 `'a
 独立交叉核查只把 Fortran 副本 iold 改成 0，Python 显式选择 erf 的面积、黏弹和总摩擦平均绝对相对差分别为 0.357%、0.276%、0.142%。
 用同一 AreaExact 模型截在实测谱末端，面积平均增大约 15.52%，黏弹摩擦平均降低约 8.09%。
 把表外低频损耗改为随频率线性降到零时，黏弹摩擦最大相对变化约 0.0093%。这些结论限此材料和输入。
+
+## 12C 和 12D 局部核查
+
+只影响黏弹性 contact 和 flow_factors。请同时查看 viscoelastic_checks 中的 passed 与 closure_status。前者覆盖已执行的数值检查，后者单列 PDF 均值偏差。输出不自动修正，也不把未解析概率重新分配给接触点。
+
+固定 v、T，以 dp=0.0001p 在 p 两侧差分 U 和平均间隙 h。若 k=−dp/dh，则 dU/dp=p/k，−dh/dp=1/k。2B 的面积斜率包括扩散反馈，能量项只使用一次 S_U。检查不等同于对权重参数物理适用性的证明。
+
+加倍 q、角度和能量积分点数。需要 PDF 时还将 pdf_log_step 减半，最多约一万基础尺度格。pdf_step_refined 为 False 时该项不能通过。比较两张表的 CDF 最大绝对差、质量平衡和遗漏概率。无量纲概率用绝对容差。能量导数、导流和剪切用较大绝对值作相对差分母。阈值取 numerical.py 的 viscoelastic.relative_tolerance。剪切截断减半和加倍是独立的参数敏感性提示。
+
+retained_center_mean_m 是保留的各尺度 u1 按面积增量求和。scale_and_cutoff_bias_m 是此和减去能量平均间隙。broadening_bias_m 是反射高斯展宽引起的额外变化。两者相加得到 pdf_total_bias_m。pdf_mean_bias 取原网格与加密网格中较大的绝对相对偏差。unresolved_zero 表示导流下界为零但上界仍然为正，此时不可确认阻断。
+
+合成验证用 examples/viscoelastic/verify_tables.py 的 test_public_tasks。默认 2B，三档速度 1e-5、1e-3、0.1 m/s，三档压力 1、5、10 kPa。0.2% 容差下 9 组能量检查通过，5 组压力输运、3 组剪切、1 组 PDF 核查通过，9 组均有均值提示。将 pdf_log_step 单独从 0.1 改成 0.025 后压力输运 9 组通过，但剪切仍只有 3 组通过。该测试只用于诊断，不能作为混合润滑模型已验证的依据。
+
+## 12E 频率相关材料的局部间隙和剪切积分
+
+本补丁用于已有黏弹性局部表的开发版。覆盖同名文件即可。沿用原有输入和输出文件名。
+仅影响刚性粗糙面相对光滑黏弹体滑动时的 contact 与 flow_factors。未接入圆柱或混合润滑。
+常复模量沿用原来的尺度离散，保持无损耗弹性极限对照。弹性计算、混合速度扫描和稳态方程未改。
+
+对每个尺度边界计算接触分数 A 和条件压力 p/A 下未解析的平均间隙 h。
+取 V=A h，区间权重为 A_i−A_{i+1}，中心间隙为 (V_i−V_{i+1})/(A_i−A_{i+1})。
+因此保留区间的加权中心间隙和等于两端体积差。体积按名义面积归一化，单位 m。
+原有面积上下限、最小尺度间隙和首次低于阈值即截断的规则保留。
+这不保证反射高斯展宽后的均值等于能量平均间隙。
+
+剪切逆间隙在每个面积区间内用限制斜率的线性函数近似 u1，保持区间平均值。
+在 u1≥剪切截断的部分解析积分 dA/u1。平坦区间按常值计算，
+外推会碰到零时间隙也按区间平均值计算。该规则为数值近似。
+仍然使用尺度积分，未对展宽后的概率密度直接积分 1/u。
+
+viscoelastic_checks 中 scale_scheme 为 area_volume 或 elastic_midpoint。
+resolved_volume_m 可与 retained_center_mean_m 对照，excluded_tail_volume_m 记录尾段体积差。
+negative_scale_mass 记录负中心对应的总概率，refined_negative_scale_mass 给出加密值。
+cdf_converged 检查尺度加密后累积分布的变化，mass_resolved 检查质量平衡及遗漏概率。
+pdf_passed 需要两者同时满足。closure_status 独立检查均值，使用前仍应查看。
+
+在项目根目录运行 python examples/viscoelastic/verify_tables.py。
+沿用 12C/12D 的合成工况和 0.002 容差，分别设置 NUMERICAL['options']['pdf_log_step']。
+下表是各自与加密计算对照的通过组数，分母均为 9。
+
+| 步长 | 压力输运 | 剪切 | CDF | PDF | 均值 |
+|---|---:|---:|---:|---:|---:|
+| 0.1 | 9 | 8 | 9 | 1 | 0 |
+| 0.05 | 9 | 9 | 9 | 1 | 0 |
+| 0.025 | 9 | 9 | 9 | 1 | 0 |
+
+这些结果不替代实际材料的网格核查。尤其在高接触分数下，平均间隙很小，
+请同时查看以 m 为单位的绝对偏差。当前不自动补齐缺失概率，也未调整物理截断。
+
+## 12F 截断敏感性核查
+
+用于已有 12E 的开发版。无需修改输入。使用黏弹性 flow_factors 或开启 PDF 导出的黏弹性 contact 时自动执行。
+主表仍用原始参数，反射高斯、afact、物理波数范围和剪切间隙截断均保持原值。
+局部表额外计算一次收紧截断的加密解，增加耗时。弹性、干摩擦、混合润滑和拟合入口不变。
+
+- viscoelastic_checks 中 passed 和 numerical_status 只回答主计算在加密后是否稳定。
+  pdf_passed 要求 CDF 加密误差达标，同时已保留、截掉和接触概率之和与 1 的偏差不超过 min(1e-10,tol)。
+  mass_resolved 继续检查遗漏量。数值收敛与实际解析出的概率质量需要分别查看。
+- closure_status 保留原容差作为均值偏差提示，不影响数值收敛判定。
+  pdf_abs_bias_m 和 pdf_signed_relative_bias 对应主网格，pdf_mean_bias 取两个分辨率的较大相对偏差。
+- 新工作表 truncation_checks 同时保存为同名 CSV，JSON 记录逐点结果。在相同的加密分辨率设置下，
+  reference 使用原截断，tight 将 1−面积上限、面积下限、最小尺度间隙分别除以 10。
+  面积和间隙截断会改变实际积分网格。逐项比较的差异可能含剩余离散误差。
+  若仅有 contact，则只核查间隙。速度、温度和压力固定，面积与能量平均间隙不依赖 PDF 截断。
+- 两种均值的变化除以能量平均间隙 h。流动因子和导流系数的 change 用绝对差除以两个绝对值的较大者，
+  两者均为零时记零。pressure_flow_factor_absolute_change 给出无量纲绝对差。
+  压力项比较下界和上界，连通状态变化单列 changed_connectivity。
+  unresolved 表示无从确认是否阻断或上界无界。只有上下界同时为零才判为 blocked。
+  数值稳定的零下界仍可能对应正上界，务必核对 connectivity_resolved。
+  shear_status 涵盖剪切流动因子、三个摩擦因子及逆间隙。只计算压力时不生成剪切列。
+  任一均值敏感、输运敏感或连通不明均提示 needs_attention。探测失败记 not_checked 并保留错误。
+  现有 tol 只用作敏感性提醒，不代表物理模型的精度。核查不会自动切换主结果。
+
+### 合成基准
+
+在程序根目录执行以下命令，输出为纯数据 CSV。脚本要求使用不存在的输出文件名。
+
+    python examples/viscoelastic/check_percolation.py
+    python examples/viscoelastic/check_percolation.py --isolate
+
+第一条生成 percolation_checks.csv，第二条生成 cutoff_isolation.csv。
+使用随程序提供的合成谱和标准线性固体主曲线，20 °C，2B，ν=0.5。
+由主模型反求目标面积对应的压力，保持压力进行加密，临界点附近的加密面积可能跨过 0.42。
+24 组中 19 组数值通过，剪切截断对照 24 组均在容差内。9 组压力项敏感，8 组无法确认阻断，
+7 组在容差内。三档速度为 1e-5、1e-3 和 0.1 m/s。面积为 20%、35%、40% 时，
+压力流动因子下界相对原截断分别增加 1.64%–2.12%、5.42%–8.91%、44.69%–56.46%。
+此处增幅用原值作分母，与表中的对称 change 定义不同。40% 需要更细的尺度积分复核。
+
+单独改变截断的算例采用 1e-3 m/s，压力流分箱容差 0.0002。
+40% 面积、尺度步长 0.00625 时，下界在原截断下约 2.488e-7，
+仅将面积上限升至 0.9999 得到 3.600e-7，三项同时收紧也约 3.600e-7。
+该结果只说明本例的数值敏感性，不足以据此指定通用截断或推断宏观摩擦误差。

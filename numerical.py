@@ -4,6 +4,7 @@ NUMERICAL = {
     'export_gap_pdf': True,  # 仅控制导出，不影响内部积分
     'viscoelastic': {'q_intervals': 512, 'angular_points': 64, 'relative_tolerance': 0.002},
     'mixed_friction': {
+        'velocity_sweep': 'input',  # input 原顺序，ascending 升速，descending 降速，auto 升速失败后降速，both 双向独立核查
         'transport_points': 41,          # 独立输运/摩擦查表分辨率；可用321检查
         'relative_tolerance': 1e-8,
         'max_iterations': 100,
