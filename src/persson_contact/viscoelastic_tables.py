@@ -227,6 +227,63 @@ def _shear_row(model,p,h,hc,cutoff):
                 phi_fp=float(factors.phi_fp),**inv)
 
 
+_SHEAR = ('shear_flow_factor','phi_f','phi_fs','phi_fp','inverse_gap_m_inv')
+
+
+def _tight_options(opts):
+    """Expand only the resolved magnification range. Keep physical cutoffs fixed."""
+    return replace(opts,
+        pdf_max_relative_contact_area=1-(1-opts.pdf_max_relative_contact_area)/10,
+        pdf_min_relative_contact_area=opts.pdf_min_relative_contact_area/10,
+        pdf_min_u1_m=opts.pdf_min_u1_m/10)
+
+
+def _probe_cutoffs(probe,p,gap,reference,ref_moment,h,hc,tol,pc,
+                   fluid=None,flow_opts=None,flow_ref=None,shear_ref=None,cutoff=None):
+    """Compare two runs on the refined resolution, excluding physical input changes."""
+    centers,weights,*_=probe._conservative_pdf_scales(p)
+    pdf=probe.gap_distribution(p,gap)
+    d=pdf.diagnostics
+    result=dict(tight_area_max=probe.pdf_max_relative_contact_area,
+                tight_area_min=probe.pdf_min_relative_contact_area,
+                tight_min_u1_m=probe.pdf_min_u1_m,
+                reference_missing_mass=reference.unresolved_continuous_mass,
+                tight_missing_mass=d.unresolved_continuous_mass,
+                reference_center_mean_m=ref_moment,tight_center_mean_m=float(weights@centers),
+                reference_pdf_mean_m=reference.analytic_first_moment_m,
+                tight_pdf_mean_m=d.analytic_first_moment_m)
+    for name in ('center_mean_m','pdf_mean_m'):
+        result[name+'_change_over_h']=abs(result['tight_'+name]-result['reference_'+name])/h
+    result['mean_sensitive']=max(result['center_mean_m_change_over_h'],result['pdf_mean_m_change_over_h'])>tol
+    if flow_ref is not None:
+        tight=pressure_flow(probe,p,fluid,flow_opts,percolation_relative_contact_area=pc)
+        before,after=map(_transport_bounds,(flow_ref,tight))
+        result.update(reference_connectivity=before,tight_connectivity=after)
+        for key in ('pressure_flow_factor','geometric_conductivity_m3','upper_pressure_flow_factor'):
+            a,b=getattr(flow_ref,key),getattr(tight,key)
+            result['reference_'+key]=a
+            result['tight_'+key]=b
+            result[key+'_absolute_change']=None if a is None or b is None else abs(a-b)
+            result[key+'_change']=None if a is None or b is None else _relative(a,b)
+        if before!=after:
+            state='changed_connectivity'
+        elif before not in ('connected','blocked'):
+            state='unresolved'
+        elif max(result[k+'_change'] for k in ('pressure_flow_factor','geometric_conductivity_m3','upper_pressure_flow_factor'))>tol:
+            state='sensitive'
+        else:
+            state='within_tolerance'
+        result['pressure_status']=state
+    if shear_ref is not None:
+        tight_shear=_shear_row(probe,p,h,hc,cutoff)
+        for key in _SHEAR:
+            result['reference_'+key]=shear_ref[key]
+            result['tight_'+key]=tight_shear[key]
+            result[key+'_change']=_relative(shear_ref[key],tight_shear[key])
+        result['shear_status']='sensitive' if max(result[k+'_change'] for k in _SHEAR)>tol else 'within_tolerance'
+    return result
+
+
 def run_tables(parameters, psd, curve, out, export_pdf, save_plots):
     raw = parameters['viscoelastic']
     task = raw['table_task']
@@ -248,6 +305,7 @@ def run_tables(parameters, psd, curve, out, export_pdf, save_plots):
     tol = raw['relative_tolerance']
     if not 0 < tol < .1 or raw['q_intervals']>10000 or raw['angular_points']>512:
         raise ValueError('Check tolerance or leave room for doubled quadrature')
+    probes=[]
     pc = opts.critical_relative_contact_area
     for v in raw['speeds_m_s']:
         model = SlidingContact(psd,curve,v,opts,raw['q_intervals'],raw['angular_points'])
@@ -257,6 +315,12 @@ def run_tables(parameters, psd, curve, out, export_pdf, save_plots):
             step=min(step,max(step/2,np.log(psd.q1/psd.q0)/10000))
         finer=replace(opts,pdf_log_step=step,n_q=2*opts.n_q)
         refined = SlidingContact(psd,curve,v,finer,2*raw['q_intervals'],2*raw['angular_points'])
+        probe=None
+        if refine_pdf:
+            try:
+                probe=SlidingContact(psd,curve,v,_tight_options(finer),2*raw['q_intervals'],2*raw['angular_points'])
+            except (ValueError,FloatingPointError) as exc:
+                probe_error=str(exc)
         critical = model.pressure_for_relative_contact_area(pc)
         hc = model.mean_gap(critical)
         critical2=refined.pressure_for_relative_contact_area(pc)
@@ -297,7 +361,7 @@ def run_tables(parameters, psd, curve, out, export_pdf, save_plots):
                 raw_mean=float(weights@centers)
                 audit=getattr(model,'volume_audit',{})
                 fine_pdf=refined.gap_distribution(p,gap)
-                _,weights2,_,high2,low2,small2=refined._conservative_pdf_scales(p)
+                centers2,weights2,_,high2,low2,small2=refined._conservative_pdf_scales(p)
                 d=pdf.diagnostics
                 d2=fine_pdf.diagnostics
                 fine_audit=getattr(refined,'volume_audit',{})
@@ -321,7 +385,9 @@ def run_tables(parameters, psd, curve, out, export_pdf, save_plots):
                     pdf_mean_bias=max(abs(d.first_moment_relative_error),abs(d2.first_moment_relative_error)))
                 check['cdf_converged']=bool(step<opts.pdf_log_step and check['cdf_max_abs_difference']<=tol)
                 check['mass_resolved']=bool(max(check['pdf_mass_balance_error'],check['pdf_missing_mass'])<=tol)
-                check['pdf_passed']=check['cdf_converged'] and check['mass_resolved']
+                check['pdf_passed']=check['cdf_converged'] and check['pdf_mass_balance_error']<=min(tol,1e-10)
+                check['pdf_abs_bias_m']=abs(check['pdf_total_bias_m'])
+                check['pdf_signed_relative_bias']=d.first_moment_relative_error
                 # Reflected Gaussian broadening changes the mean even at infinite resolution.
                 check['closure_status']='needs_attention' if check['pdf_mean_bias']>tol else 'within_tolerance'
                 if export_pdf:
@@ -334,21 +400,43 @@ def run_tables(parameters, psd, curve, out, export_pdf, save_plots):
                 check.update(connectivity=_transport_bounds(result),refined_connectivity=_transport_bounds(result2),
                     pressure_factor_error=_relative(result.pressure_flow_factor,result2.pressure_flow_factor),
                     conductivity_error=_relative(result.geometric_conductivity_m3,result2.geometric_conductivity_m3))
+                check['connectivity_resolved']=(check['connectivity']==check['refined_connectivity']
+                    and check['connectivity'] in ('connected','blocked'))
+                # Compare the computed lower solution independently of what the
+                # missing probability allows. A zero lower bound cannot certify sealing.
                 check['pressure_passed']=(check['connectivity']==check['refined_connectivity']
-                    and check['connectivity'] in ('connected','blocked')
                     and max(check['pressure_factor_error'],check['conductivity_error'])<=tol)
             if shear:
                 cutoff=parameters['fluid_friction']['minimum_shear_gap_m']
                 base=_shear_row(model,p,h,hc,cutoff)
                 fine=_shear_row(refined,p,refined.mean_gap(p),hc2,cutoff)
                 shears.append({**key,**base})
-                names=('shear_flow_factor','phi_f','phi_fs','phi_fp','inverse_gap_m_inv')
+                names=_SHEAR
                 for name in names:
                     check[name+'_error']=_relative(base[name],fine[name])
                 check['half_cutoff_sensitivity']=_relative(base['inverse_gap_m_inv'],base['half_cutoff_inverse_gap_m_inv'])
                 check['double_cutoff_sensitivity']=_relative(base['inverse_gap_m_inv'],base['double_cutoff_inverse_gap_m_inv'])
                 check['shear_passed']=max(check[n+'_error'] for n in names)<=tol
             check['passed']=all(val for name,val in check.items() if name.endswith('_passed'))
+            if refine_pdf:
+                report=dict(key,relative_contact_area=row['relative_contact_area'],
+                            critical_area=pc,refined_area=refined.area(p),reference_log_step=step)
+                try:
+                    if probe is None:
+                        raise ValueError(probe_error)
+                    report.update(_probe_cutoffs(probe,p,gap,d2,float(weights2@centers2),
+                        refined.mean_gap(p),hc2,tol,pc,fluid if flow else None,
+                        flow_opts if flow else None,result2 if flow else None,
+                        fine if shear else None,cutoff if shear else None))
+                    sensitive=report['mean_sensitive'] or any(report.get(k,'within_tolerance')!='within_tolerance'
+                                                             for k in ('pressure_status','shear_status'))
+                    state='needs_attention' if sensitive else 'within_tolerance'
+                except (ValueError,FloatingPointError,OverflowError) as exc:
+                    state='not_checked'
+                    report['error']=str(exc)
+                report.update(truncation_status=state,numerically_converged=check['passed'])
+                check['truncation_status']=state
+                probes.append(report)
             checks.append(check)
     out.mkdir(parents=True,exist_ok=True)
     book = _workbook()
@@ -356,6 +444,11 @@ def run_tables(parameters, psd, curve, out, export_pdf, save_plots):
         if data:
             _csv(out/(name+'.csv'),data)
             _sheet(book,name,list(data[0]),[list(r.values()) for r in data])
+    if probes:
+        columns=list(dict.fromkeys(k for r in probes for k in r))
+        table=[{k:r.get(k) for k in columns} for r in probes]
+        _csv(out/'truncation_checks.csv',table)
+        _sheet(book,'truncation_checks',columns,[list(r.values()) for r in table])
     book.save(out/'viscoelastic_results.xlsx')
     book.close()
     for name,gap,density,cdf in pdfs:
@@ -364,7 +457,16 @@ def run_tables(parameters, psd, curve, out, export_pdf, save_plots):
     status = 'passed' if all(c['passed'] for c in checks) else 'needs_attention'
     warnings=sum(c.get('closure_status')=='needs_attention' for c in checks)
     print(f'{task}: {len(rows)} cases, numerical checks {status}, PDF mean warnings {warnings}. Output {out}')
-    summary = dict(closure_status=('not_checked' if not (export_pdf or flow) else
+    truncation='not_checked'
+    if probes:
+        states={r['truncation_status'] for r in probes}
+        truncation=('incomplete' if 'not_checked' in states else
+                    'needs_attention' if 'needs_attention' in states else 'within_tolerance')
+    missing=sum(c.get('mass_resolved') is False for c in checks)
+    uncertain=sum(not c.get('connectivity_resolved',True) for c in checks)
+    print(f'Truncation: {truncation}, unresolved PDF mass warnings: {missing}, uncertain connectivity: {uncertain}')
+    summary = dict(uncertain_connectivity=uncertain,truncation_status=truncation,truncation_checks=probes,pdf_mass_warnings=missing,
+                   closure_status=('not_checked' if not (export_pdf or flow) else
                    'needs_attention' if warnings else 'within_tolerance'),pdf_mean_warnings=warnings,numerical_status=status,checks=checks,workflow_status='complete',task=task,parameters_snapshot=parameters,
                    material=curve.diagnostics,area_model=opts.area_model,cases=rows,
                    scope='Fixed speed and temperature derivative checks. Isotropic steady local rigid roughness. Isotropic transport approximation. No macro coupling.')
